@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Look (development page)</title><link rel="icon" href="data:,">
+<style>html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden}</style><canvas id="c"></canvas>
+<script type="module">
+// The bare 3D view of one layout: tools/look.html?layout=a&step=4. look.shot(view, hour) for the picture scripts.
+import { generate } from '../src/gen/generate.js'; import { create3D } from '../src/view3d.js';
+const q = new URLSearchParams(location.search), v = create3D(document.getElementById('c'));
+const load = async (id) => { const L = await (await fetch(`../world/layouts/${encodeURIComponent(id)}.json`, { cache: 'no-store' })).json(); v.setWorld(L, generate(L, { step: Number(q.get('step')) || 4 })); v.lookAt(q.get('view') || 'overview'); };
+await load(q.get('layout') || 'a'); window.look = { v, load }; document.title = 'ready';
+</script>

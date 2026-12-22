@@ -1,0 +1,18 @@
+[
+ {
+  "id": "b",
+  "file": "b.json",
+  "name": "The great lake",
+  "chosen": true
+ },
+ {
+  "id": "a",
+  "file": "a.json",
+  "name": "One river"
+ },
+ {
+  "id": "c",
+  "file": "c.json",
+  "name": "The divide"
+ }
+]

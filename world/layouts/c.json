@@ -1,0 +1,130 @@
+{
+"format": 1,
+"id": "c",
+"name": "The divide",
+"seed": 37,
+"note": "A high range down the middle with the plateau on top. Cold on the west side, mild on the east, one gap between them.",
+"start": {"x":-1900,"y":420},
+"early_access": {"x":-1950,"y":450},
+"later_starts": [
+  {"x":-3300,"y":-2500,"name":"West firth","why":"A cold shore start with timber and sand"},
+  {"x":2400,"y":2900,"name":"North-east grass","why":"Dry and mild, coal must come from the west"}
+],
+"areas": [
+  {"id":"east_grass","polygon":[[750,-1300],[700,-400],[1200,600],[1600,1900],[2850,2300],[2850,-1500],[2300,-1600]],"h":84,"tilt":[-0.012,0.004],"soft":190,"rough":0.12},
+  {"id":"east_shore","polygon":[[2850,4040],[3500,4040],[3500,2500],[2850,2400],[3500,2500],[3600,-3400],[2900,-3400]],"h":22,"soft":120,"rough":0.05},
+  {"id":"high_plateau","polygon":[[-450,3000],[450,2900],[620,1500],[500,0],[100,-350],[-450,-250],[-620,900],[-560,2000]],"h":880,"soft":110,"rough":0.12},
+  {"id":"valley_floor","polygon":[[-2350,1500],[-1850,1500],[-1450,300],[-900,-650],[-1200,-850],[-1900,-200],[-2250,600]],"h":162,"soft":240,"rough":0.3},
+  {"id":"south_downs","polygon":[[-400,-1700],[700,-1700],[2600,-2000],[2700,-3300],[100,-3300],[-250,-2300]],"h":85,"soft":220,"rough":0.3},
+  {"id":"valley_sides","polygon":[[-1800,2100],[-2450,2000],[-2900,1550],[-3050,850],[-2850,150],[-2380,-430],[-1650,-850],[-1000,-980],[-650,-700],[-820,-200],[-930,400],[-1050,1200],[-1300,1800]],"rough":1,"scree":0.52,"carve":0.22},
+  {"id":"west_side","polygon":[[-4040,-1500],[-2300,-1500],[-1200,-2000],[-1000,-3000],[-4040,-3300]],"h":130,"soft":350,"rough":0.6}
+],
+"ridges": [
+  {"id":"west_wall","points":[[-1750,2250,900],[-2500,2150,860],[-3050,1650,760],[-3200,900,680],[-3000,100,600],[-2450,-550,520],[-1700,-1000,420],[-1100,-1130,290],[-780,-1060,200]],"jag":45,"crag":46},
+  {"id":"east_wall","points":[[-1750,2250,900],[-1150,1900,900],[-900,1250,880],[-780,400,800],[-700,-250,640],[-560,-600,330],[-500,-760,210]],"jag":35,"crag":46},
+  {"id":"iron_hill","points":[[-2560,250,320],[-2360,150,300]],"jag":8,"wander":0},
+  {"id":"divide_south","points":[[-780,-1060,200],[-300,-1450,420],[-150,-1900,330],[-400,-2300,180]],"jag":50},
+  {"id":"north_range","points":[[-450,3000,900],[-900,3500,1150],[-1600,4032,1250]],"jag":70},
+  {"id":"north_east","points":[[2000,4032,1150],[1900,3200,900],[1750,2500,480]],"jag":70},
+  {"id":"nw","points":[[-2500,2150,860],[-3000,3000,1000],[-3300,4032,1150]],"jag":70}
+],
+"rivers": [
+  {"id":"gap_water","name":"Gap Water","points":[[-2030,780,164],[-1830,300,159],[-1550,-150,153],[-1150,-620,146],[-640,-900,138],[0,-1000,122],[600,-950,100],[1300,-900,80],[2000,-1200,58],[2600,-1500,34],[3150,-1800,10],[3640,-1850,0]],"width":16,"depth":0.8,"floor":60},
+  {"id":"ice_beck","name":"Ice Beck","points":[[1150,2100,420],[1080,1600,240],[1050,1100,130],[950,300,108],[900,-400,94],[850,-940,92]],"width":10,"depth":0.7,"floor":45}
+],
+"valleys": [
+  {"id":"gap_terrace","points":[[-1100,-420,152],[-800,-740,145],[-400,-790,137],[200,-790,123],[750,-640,109],[1250,-430,95],[1550,-330,87]],"floor":32},
+  {"id":"foot_terrace","points":[[750,-640,109],[1000,-200,113],[1020,350,122],[1130,800,133]],"floor":30},
+  {"id":"south_terrace","points":[[1250,-430,95],[1500,-1000,80],[1500,-1700,64],[1150,-2250,50],[500,-2500,38],[150,-2560,30]],"floor":30},
+  {"id":"field_terrace","points":[[1850,-250,84],[2450,-150,68],[2900,250,50],[3050,900,34]],"floor":30},
+  {"id":"plateau_ramp","points":[[950,900,140],[780,1500,430],[700,2000,660],[350,2300,880]],"floor":26}
+],
+"cliffs": [
+  {"id":"east_scarp","points":[[-400,-330,880,640],[100,-400,880,460],[480,-50,880,430],[620,500,880,430],[680,1200,880,560],[600,1700,880,760]],"wander":40}
+],
+"lakes": [
+  {"id":"tarn","name":"Station Tarn","polygon":[[-2400,1500],[-2150,1600],[-1950,1400],[-1900,1000],[-2020,740],[-2250,850],[-2380,1150]],"surface":164,"depth":24,"frozen":true}
+],
+"sea": [
+  {"id":"east_sea","polygon":[[3650,4300],[3600,2600],[3680,1500],[3600,300],[3640,-900],[3600,-2300],[3650,-3300],[3300,-3700],[2300,-3650],[1300,-3500],[500,-3450],[-200,-3300],[-450,-2900],[-550,-2450],[-720,-2250],[-900,-2450],[-950,-3000],[-1300,-3500],[-2400,-3600],[-4300,-3500],[-4300,-4300],[4300,-4300],[4300,4300]],"depth":58}
+],
+"glaciers": [
+  {"id":"north_ice","name":"North Ice","polygon":[[-1100,4300],[-700,3500],[0,3150],[600,3000],[850,2500],[1050,2150],[1350,2200],[1500,2700],[1600,3400],[1700,4300]],"points":[[200,4032,1080],[700,3400,920],[1100,2700,680],[1180,2150,470]],"front":42}
+],
+"features": [
+  {"id":"white_dome","kind":"dome","x":2500,"y":300,"r":330,"height":45},
+  {"id":"cone","kind":"cone","x":350,"y":-1750,"r":520,"height":260,"crater":110,"crater_depth":60},
+  {"id":"tooth","kind":"spire","x":50,"y":1500,"r":130,"height":210},
+  {"id":"stack1","kind":"spire","x":3850,"y":-1500,"r":60,"height":100,"base":0},
+  {"id":"stack2","kind":"spire","x":3870,"y":-1200,"r":40,"height":70,"base":0}
+],
+"geology": [
+  {"id":"g21","kind":"volcanic","polygon":[[-1650,250],[-1450,200],[-1100,-500],[-600,-650],[0,-1300],[800,-1500],[700,-2100],[0,-2100],[-700,-1300],[-1300,-700]]},
+  {"id":"g22","kind":"limestone","polygon":[[-1700,1250],[-1350,1500],[-950,1300],[-750,300],[-1000,250],[-1500,700]]},
+  {"id":"g23","kind":"dark_belt","polygon":[[-1600,2150],[-1050,1900],[-900,1500],[-300,3100],[800,2900],[1400,1900],[1750,2300],[1500,3300],[-600,3600]]},
+  {"id":"g24","kind":"iron_hill","polygon":[[-2760,350],[-2500,430],[-2250,320],[-2230,80],[-2450,10],[-2720,100]]},
+  {"id":"g25","kind":"old_seabed","polygon":[[-2950,700],[-2760,360],[-2720,100],[-2450,0],[-2600,-250],[-3000,100]]},
+  {"id":"g26","kind":"coal_measures","polygon":[[-2200,50],[-1950,-100],[-1500,-600],[-1700,-900],[-2350,-350]]},
+  {"id":"g27","kind":"forest","polygon":[[-1780,900],[-1550,900],[-1450,600],[-1650,560]]},
+  {"id":"g28","kind":"forest","polygon":[[-1250,250],[-950,0],[-800,-400],[-1000,-350]]},
+  {"id":"g29","kind":"alluvium","polygon":[[-2060,900],[-1880,850],[-1700,350],[-1400,-150],[-1100,-520],[-1250,-700],[-1650,-200],[-1950,250]]},
+  {"id":"g30","kind":"basin_beds","polygon":[[800,-600],[1200,600],[1600,1900],[3000,2200],[3000,-1100],[1400,-1500]]},
+  {"id":"g31","kind":"salt_dome","polygon":[[2250,450],[2500,570],[2750,400],[2750,150],[2500,20],[2250,150]]},
+  {"id":"g32","kind":"granite","polygon":[[700,-1600],[1500,-1700],[1700,-2100],[900,-2300]]},
+  {"id":"g33","kind":"limestone","polygon":[[-250,-2100],[900,-2200],[2600,-2200],[2600,-3300],[300,-3300],[-250,-2700]]},
+  {"id":"g34","kind":"limestone_granite_contact","polygon":[[800,-2000],[1700,-2000],[1700,-2250],[800,-2300]]},
+  {"id":"g35","kind":"red_soil","polygon":[[1100,-2700],[1400,-2600],[1500,-2850],[1250,-3000],[1080,-2900]]},
+  {"id":"g36","kind":"dry_lake","polygon":[[-250,900],[150,1000],[300,600],[150,250],[-200,300],[-350,600]]},
+  {"id":"g37","kind":"quartz_veins","polygon":[[-150,1750],[250,1750],[300,1350],[0,1250],[-200,1400]]},
+  {"id":"g38","kind":"black_sand","polygon":[[3380,2300],[3700,2300],[3700,-3300],[3400,-3300]]}
+],
+"regions": [
+  {"id":"valley","name":"Hearth Valley","eras":[1,2,3],"biome":"pine_valley","polygon":[[-1750,2250],[-1150,1900],[-900,1250],[-780,400],[-700,-250],[-500,-760],[-780,-1060],[-1700,-1000],[-2450,-550],[-3000,100],[-3200,900],[-3050,1650],[-2500,2150]],"climate":{"mean_c":-12,"swing_c":8,"wind_from_deg":315,"wind_m_s":2},"landmark":{"name":"Iron hill","x":-2460,"y":200,"what":"a rust-red hill"},"why":""},
+  {"id":"basin","name":"East grass","eras":[4],"biome":"gold_grass","polygon":[[750,-1500],[300,-1450],[700,-400],[1100,400],[1700,800],[2850,1000],[2850,-1600]],"climate":{"mean_c":12,"swing_c":9,"wind_from_deg":240,"wind_m_s":6},"landmark":{"name":"The cone","x":350,"y":-1750,"what":"a dark cinder cone"},"why":""},
+  {"id":"coast","name":"The Firth","eras":[5],"biome":"green_cliffs","polygon":[[-600,-2200],[0,-2100],[900,-2000],[2600,-2000],[2700,-3300],[500,-3400],[-300,-3200]],"climate":{"mean_c":6,"swing_c":4,"wind_from_deg":200,"wind_m_s":8},"landmark":{"name":"White head","x":-150,"y":-2700,"what":"pale cliffs over a deep firth"},"why":""},
+  {"id":"airfield","name":"East shore","eras":[8],"biome":"black_shore","polygon":[[3000,2300],[3700,2300],[3700,-3400],[2900,-3400]],"climate":{"mean_c":6,"swing_c":5,"wind_from_deg":260,"wind_m_s":9},"landmark":{"name":"The stacks","x":3850,"y":-1500,"what":"two black stacks"},"why":""},
+  {"id":"glacier","name":"North Ice","eras":[6],"biome":"blue_ice","polygon":[[-1100,4040],[-500,3200],[600,2900],[900,1800],[1250,1550],[1800,1600],[1850,2500],[1900,4040]],"climate":{"mean_c":-22,"swing_c":5,"wind_from_deg":340,"wind_m_s":7},"landmark":{"name":"Ice front","x":1200,"y":2200,"what":"a blue ice wall"},"why":""},
+  {"id":"plateau","name":"The Divide","eras":[7],"biome":"cold_desert","polygon":[[-450,3000],[450,2900],[620,1500],[500,0],[100,-350],[-450,-250],[-620,900],[-560,2000]],"climate":{"mean_c":-8,"swing_c":9,"wind_from_deg":300,"wind_m_s":10},"landmark":{"name":"The tooth","x":50,"y":1500,"what":"a white quartz tor"},"why":""}
+],
+"deposits": [
+  {"id":"timber1","resource":"timber","x":-1630,"y":740,"radius_m":110,"depth_m":0,"grade":0.8,"kind":"rich","region":"valley"},
+  {"id":"clay1","resource":"clay","x":-1960,"y":740,"radius_m":45,"depth_m":3,"grade":0.75,"kind":"rich","region":"valley"},
+  {"id":"lime1","resource":"limestone","x":-1580,"y":770,"radius_m":60,"depth_m":12,"grade":0.9,"kind":"rich","region":"valley"},
+  {"id":"copper1","resource":"copper","x":-1520,"y":160,"radius_m":35,"depth_m":4,"grade":0.85,"kind":"rich","region":"valley"},
+  {"id":"rub1","resource":"rubiginite","x":-2300,"y":250,"radius_m":50,"depth_m":5,"grade":0.62,"kind":"rich","region":"valley"},
+  {"id":"coal1","resource":"coal","x":-1980,"y":-230,"radius_m":60,"depth_m":8,"grade":0.8,"kind":"rich","region":"valley"},
+  {"id":"sand1","resource":"sand","x":-1700,"y":180,"radius_m":45,"depth_m":4,"grade":0.92,"kind":"rich","region":"valley"},
+  {"id":"helk1","resource":"helkite","x":-2450,"y":150,"radius_m":60,"depth_m":45,"grade":0.68,"kind":"deep","region":"valley"},
+  {"id":"mauv1","resource":"mauvelite","x":-2600,"y":-50,"radius_m":50,"depth_m":10,"grade":0.45,"kind":"rich","region":"valley"},
+  {"id":"dolo1","resource":"dolomite","x":-1050,"y":800,"radius_m":60,"depth_m":10,"grade":0.85,"kind":"rich","region":"valley"},
+  {"id":"xan1","resource":"xanthelite","x":-1200,"y":1750,"radius_m":40,"depth_m":12,"grade":0.42,"kind":"rich","region":"valley"},
+  {"id":"oil1","resource":"oil","x":2200,"y":-700,"radius_m":120,"depth_m":900,"grade":0.8,"kind":"deep","region":"basin"},
+  {"id":"gas1","resource":"gas","x":2300,"y":1200,"radius_m":140,"depth_m":1100,"grade":0.9,"kind":"deep","region":"basin"},
+  {"id":"salt1","resource":"salt","x":2500,"y":300,"radius_m":120,"depth_m":60,"grade":0.95,"kind":"deep","region":"basin"},
+  {"id":"cyan1","resource":"cyanopyrite","x":300,"y":-1300,"radius_m":55,"depth_m":15,"grade":0.3,"kind":"rich","region":"basin"},
+  {"id":"alum1","resource":"alumbrite","x":1300,"y":-2800,"radius_m":90,"depth_m":4,"grade":0.5,"kind":"rich","region":"coast"},
+  {"id":"fluo1","resource":"fluorite","x":1200,"y":-2150,"radius_m":40,"depth_m":20,"grade":0.6,"kind":"rich","region":"coast"},
+  {"id":"nix1","resource":"nixite","x":1450,"y":2050,"radius_m":50,"depth_m":18,"grade":0.25,"kind":"rich","region":"glacier"},
+  {"id":"wich1","resource":"wichtite","x":1520,"y":2200,"radius_m":15,"depth_m":6,"grade":0.1,"kind":"rich","region":"glacier"},
+  {"id":"borax1","resource":"borax","x":-30,"y":600,"radius_m":160,"depth_m":3,"grade":0.55,"kind":"rich","region":"plateau"},
+  {"id":"quartz1","resource":"pure_quartz","x":80,"y":1660,"radius_m":30,"depth_m":8,"grade":0.99,"kind":"rich","region":"plateau"},
+  {"id":"kel1","resource":"kelainite","x":3500,"y":-600,"radius_m":160,"depth_m":3,"grade":0.35,"kind":"rich","region":"airfield"}
+],
+"sites": [
+  {"id":"station","name":"Field station","era":1,"x":-1900,"y":420,"z":168,"flat_m":[60,60],"region":"valley"},
+  {"id":"steelworks","name":"Steelworks flat","era":3,"x":-1230,"y":-240,"z":153,"flat_m":[300,300],"region":"valley"},
+  {"id":"refinery","name":"Chemical works","era":4,"x":1750,"y":-200,"z":86,"flat_m":[400,400],"region":"basin","feather":120},
+  {"id":"power","name":"Power site","era":5,"x":-180,"y":-2580,"z":26,"flat_m":[300,300],"region":"coast"},
+  {"id":"icehead","name":"Ice station","era":6,"x":1450,"y":1900,"z":430,"flat_m":[100,100],"region":"glacier"},
+  {"id":"cleanroom","name":"Cleanroom","era":7,"x":150,"y":150,"z":880,"flat_m":[200,200],"region":"plateau"},
+  {"id":"runway","name":"Runway","era":8,"x":3250,"y":650,"z":20,"flat_m":[3000,300],"heading_deg":0,"region":"airfield","feather":120}
+],
+"routes": [
+  {"id":"valley_line","name":"Gap line","kind":"rail","era":4,"serves":"basin","radius":200,"points":[[-1100,-420],[-800,-740],[-400,-790],[200,-790],[750,-640],[1250,-430],[1550,-330]]},
+  {"id":"foot_line","name":"Scarp line","kind":"rail","era":6,"serves":"glacier","radius":180,"points":[[750,-640],[1000,-200],[1020,350],[1130,800]]},
+  {"id":"south_line","name":"South line","kind":"rail","era":5,"serves":"coast","radius":200,"points":[[1250,-430],[1500,-1000],[1500,-1700],[1150,-2250],[500,-2500],[150,-2560]]},
+  {"id":"field_line","name":"Shore line","kind":"rail","era":8,"serves":"airfield","radius":200,"points":[[1250,-430],[1550,-330],[2450,-150],[2900,250],[3050,900]]},
+  {"id":"ice_rope","name":"Ice ropeway","kind":"ropeway","era":6,"serves":"glacier","points":[[1130,800],[1450,1900]]},
+  {"id":"plateau_rope","name":"Plateau ropeway","kind":"ropeway","era":7,"serves":"plateau","points":[[1020,350],[200,200]]}
+]
+}

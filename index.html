@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Above Ambient: world planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23171d21'/%3E%3Cpath d='M2 12 6 5l3 4 2-3 3 6z' fill='%23e39a52'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a href="../../index.html">← Game Dump</a>
+  <h1>Above Ambient <span>world planner</span></h1>
+  <div class="tools" role="toolbar" aria-label="Tools">
+    <button id="tool-pan" aria-pressed="true" title="Drag to pan, click for details (V)">Look</button>
+    <button id="tool-edit" aria-pressed="false" title="Select, drag, add and delete (E)">Edit</button>
+    <button id="tool-brush" aria-pressed="false" title="Raise, lower, smooth or flatten the ground (B)">Brush</button>
+    <button id="tool-measure" aria-pressed="false" title="Click two points (M)">Distance</button>
+    <button id="tool-section" aria-pressed="false" title="Cross-section: click a line or a route (S)">Section</button>
+    <button id="tool-3d" aria-pressed="false" title="3D view (3)">3D</button>
+  </div>
+  <div class="tools"><button id="undo" title="Undo (Cmd+Z)" disabled>Undo</button><button id="redo" title="Redo (Shift+Cmd+Z)" disabled>Redo</button></div>
+  <output id="status" role="status">Starting</output>
+</header>
+<aside id="left"></aside>
+<main id="stage">
+  <canvas id="map" tabindex="0" aria-label="World map. Arrow keys pan, plus and minus zoom, 0 fits."></canvas>
+  <canvas id="view3d" hidden></canvas>
+  <div id="presets" class="float" hidden></div>
+  <div id="note" class="float" hidden></div>
+  <div class="float zoom"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-fit" title="Fit the world (0)">Fit</button></div>
+</main>
+<aside id="right"></aside>
+<footer id="readout"></footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
