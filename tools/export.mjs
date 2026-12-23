@@ -1,11 +1,12 @@
 // node tools/export.mjs [layout id] [--map] [--out <folder>] [--samples <file>]
-// Writes world/export/world.json and height.png from a layout (default: the one marked chosen in the index), at full
-// size, or into --out. --samples writes a few thousand of the generator's own heights for tests/readback.py. --map also saves the planner's labelled map as map.png (needs Game Dump's server on port 8016).
-import { readFileSync, writeFileSync, mkdirSync, rmdirSync } from 'node:fs';
+// Writes the world for other programs into world/export/ (or --out), from a layout (default: the one marked chosen in the
+// index), at full size: world.json, height.png, climate.png, biomes.png and one mask a kind of country in layers/. --samples writes a few thousand of the generator's own heights for tests/readback.py. --map also saves the planner's labelled map as map.png (needs Game Dump's server on port 8016).
+import { readFileSync, writeFileSync, mkdirSync, rmdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { heightPng, decodePng, worldJson, worldText } from '../src/export.js';
+import { heightPng, climatePng, biomeFiles, decodePng, worldJson, worldText } from '../src/export.js';
+import { biomeMap } from '../src/biomes.js';
 
 const root = new URL('../', import.meta.url), args = process.argv.slice(2), given = {};
 for (const name of ['--out', '--samples']) {
@@ -28,11 +29,16 @@ const png = await heightPng(world), back = await decodePng(png);
 let worst = 0;                                          // read back before anything is written
 for (let i = 0; i < world.h.length; i++) worst = Math.max(worst, Math.abs(back.data[i] / 65535 * 1500 - 60 - world.h[i]));
 if (!(worst < 0.012)) throw new Error(`height.png is ${worst.toFixed(3)} m off the generated heights: are some outside -60 to 1440 m?`);
-mkdirSync(out, { recursive: true });
-const text = worldText(worldJson(layout, world));
+const biomes = biomeMap(layout, world, { masks: true }), files = { 'climate.png': await climatePng(layout, world), ...await biomeFiles(biomes) };
+for (let i = 0; i < world.h.length; i++) { let sum = 0; for (const m of biomes.masks) sum += m[i]; if (sum !== 255) throw new Error(`the masks add up to ${sum} at sample ${i}, not 255`); }
+mkdirSync(new URL('layers/', out), { recursive: true });
+for (const f of readdirSync(new URL('layers/', out))) if (f.endsWith('.png') && !files[`layers/${f}`]) unlinkSync(new URL(`layers/${f}`, out));   // a kind that no longer exists
+const text = worldText(worldJson(layout, world, { biomes }));
 writeFileSync(new URL('height.png', out), png);
 writeFileSync(new URL('world.json', out), text);
-console.log(`${entry.id} (${layout.name}): height.png ${world.n} x ${world.n}, ${(png.length / 1e6).toFixed(2)} MB; world.json ${(text.length / 1e3).toFixed(0)} kB; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+for (const [name, bytes] of Object.entries(files)) writeFileSync(new URL(name, out), bytes);
+const mb = (list) => (list.reduce((n, b) => n + b.length, 0) / 1e6).toFixed(2), masks = Object.entries(files).filter(([k]) => k.startsWith('layers/')).map(([, b]) => b);
+console.log(`${entry.id} (${layout.name}): height.png ${world.n} x ${world.n}, ${mb([png])} MB; world.json ${(text.length / 1e3).toFixed(0)} kB; climate.png ${mb([files['climate.png']])} MB; biomes.png ${mb([files['biomes.png']])} MB; ${masks.length} masks, ${mb(masks)} MB, adding up to 255 everywhere; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 
 if (given['--samples']) {                               // [column, row, metres]: a scatter that no flip or turn of the map leaves alone
   const points = []; for (let i = 0; i < world.h.length; i += 1009) points.push([i % world.n, Math.floor(i / world.n), world.h[i]]);

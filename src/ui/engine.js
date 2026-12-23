@@ -2,7 +2,7 @@
 // stops a running full job, so nothing stale is ever finished or shown.
 const LIVE = 32, COARSE = 16, FULL = 4, IDLE_MS = 2500;
 export function createEngine(on) {
-  let rev = 0, asked = 0, timer = 0, shown = { rev: -1, step: Infinity };
+  let rev = 0, asked = 0, timer = 0, laid = -1, shown = { rev: -1, step: Infinity };
   const waiting = new Map();
   const make = (name) => { const l = { name, busy: false, next: null, w: null, has: null }; return l; };
   const quick = make('quick'), full = make('full');
@@ -50,8 +50,10 @@ export function createEngine(on) {
     },
     hold() { const r = ++rev; stopFull(); quick.next = null; shown = { rev: r, step: shown.step, held: true }; },   // nothing on its way may replace the map now
     fullNow(layout) { if (!full.busy && full.has?.rev !== rev) runFull(layout, rev); },
+    // The walk needs to know what lies on the ground, 3 s of work: the quick worker, idle once the full map is there, does it ahead
+    lay(layout, { n, step, h, waterKind, frozen, ice, geometry }) { if (!quick.w || quick.busy || full.has?.rev !== rev) return; laid = rev; quick.w.postMessage({ type: 'lay', layout, world: { n, step, h, waterKind, frozen, ice, geometry } }); },
     ask(fn, ...args) {
-      const lane = full.has?.rev === rev ? full : quick;
+      const ahead = fn === 'cover' && laid === rev, lane = ahead || full.has?.rev !== rev ? quick : full; if (ahead) laid = -1;
       if (!lane.w) return Promise.reject(new Error('Nothing drawn yet.'));
       return new Promise((yes, no) => { waiting.set(++asked, { yes, no, lane }); lane.w.postMessage({ type: 'ask', id: asked, fn, args }); });
     },

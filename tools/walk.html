@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Walk (development page)</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101418}canvas{width:100%;height:100%;display:block}#host{position:absolute;inset:0;pointer-events:none}</style><canvas id="c"></canvas><div id="host"></div>
+<script type="module">
+// The walk without the planner around it, for looking at one part at a time:
+// tools/walk.html?layout=f&only=sky,ground,water&x=-2740&y=2280&yaw=150&hour=9   (tools/walkshots.mjs drives it)
+import { generate } from '../src/gen/generate.js'; import { buildCover } from '../src/walk/cover.js'; import { createWalk } from '../src/walk/walk.js'; import { stubGround } from './walk-stub.js';
+const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? Number(q.get(k)) : d, id = q.get('layout') || 'f';
+const layout = await (await fetch(`../world/layouts/${encodeURIComponent(id)}.json`, { cache: 'no-store' })).json(), world = generate(layout, { step: 4 }), cover = buildCover(layout, world);
+let profiles = []; if (q.has('profiles')) profiles = (await import('../src/checks.js')).runChecks(layout, world, { slow: false }).profiles;
+const at = q.has('x') ? { x: num('x', 0), y: num('y', 0), yaw: num('yaw', 0), pitch: num('pitch', 0) } : null, only = q.has('only') ? q.get('only').split(',') : null;
+window.walk = await createWalk({ canvas: document.getElementById('c'), host: document.getElementById('host'), layout, world, cover, profiles, at, only, hour: num('hour', 9), antialias: !q.has('noaa'), stub: stubGround });
+if (q.has('run')) walk.start(); document.title = 'ready';
+</script>

@@ -19,6 +19,14 @@ export const LIMITS = {
   airfield_from_steelworks_m: 3000,
   approach_slope: 1 / 33, approach_length_m: 2500,
   early_access_m: 3000,         // side of the Early Access square
+  // v0.2.0: what makes it a good world, not only a playable one (briefs/V0-2-0.md, part 1)
+  places: { apart_m: 250, least: { 1: 4, 2: 4, 3: 4, 4: 3, 5: 3, 6: 2, 7: 2, 8: 2 } },   // separate places for each resource, by its era
+  empty: { far_m: 1000, most_far: 0.15, median_m: 500 },                                 // dry land beyond far_m of every deposit; half of it is nearer than median_m
+  hub: { square_m: 400, spots: 150, seeds: [2026, 7, 99], most: 0.3 },                   // share of all walks that pass the busiest square outside the start
+  choice: { eras: [4, 5, 6], sites: 2, walk_m: 8000 },
+  // how much heat water can take: lake when 5 C warmer, river for each cubic metre a second, a glacier the ice it brings down
+  sink: { reach_m: 1500, lake_w_m2: 200, river_mw_per_m3s: 21, glacier_m_per_year: 50, load_mw: { 4: 40, 5: 200 } },   // load_mw: PLACEHOLDERS, nobody knows an era's heat yet
+  border: { most_c: 5, per_m: 100 },                                                     // no sudden borders, except across a cliff or a glacier's edge
 };
 export const SPEEDS_M_S = { walk: 4.5, sprint: 8, belt: 1, ropeway: 5, train: 22, aircraft: 70 };
 export const LAPSE_C_PER_M = 6.5 / 1000;
@@ -62,4 +70,5 @@ export const REQUIRED_SITES = {
 };
 // Region ids every layout has, with the site each one's climate is quoted at.
 export const REGION_MAIN_SITE = { valley: 'station', basin: 'refinery', coast: 'power', glacier: 'icehead', plateau: 'cleanroom', airfield: 'runway' };
+export const MAP_VERSION = '0.2.0';                             // goes with a working copy, so that one of an older map can be told apart
 export const ERA_NAMES = ['', 'Ignition', 'Mechanisation', 'Heavy industry', 'Chemical engineering', 'Electrification', 'Turbines and heat recovery', 'Precision industry', 'Aerospace'];

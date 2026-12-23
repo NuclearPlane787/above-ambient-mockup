@@ -90,7 +90,7 @@ test('the good world passes, and world.json keeps the brief\'s format', async ()
   assert.equal(res.checks.length, 11);
   assert.equal(json.regions[0].landmark, 'Mark: a tall stone'); assert.equal(typeof json.regions[0].landmark_at.z, 'number');
   assert.equal(json.routes.find((r) => r.id === 'main').max_grade, 0.025); assert.ok(json.routes.find((r) => r.id === 'south').points.length > 100);
-  const river = json.water.find((w) => w.kind === 'river'); assert.equal(river.line[0].length, 3); assert.equal(river.width_m, 40); assert.equal(river.polygon.length, 2 * river.line.length);
+  const river = json.water.find((w) => w.kind === 'river'); assert.equal(river.line[0].length, 4); assert.equal(river.line[0][3], 40); assert.equal(river.width_m, 40); assert.equal(river.polygon.length, 2 * river.line.length);
   const steel = res.checks.find((c) => c.id === 'reach').items.find((i) => i.text.includes('steelworks')); assert.ok(Math.abs(steel.value - 600) < 9, steel.text);
 });
 test('walking lengths are not stretched by the grid', async () => {

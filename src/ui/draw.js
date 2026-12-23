@@ -1,11 +1,14 @@
 // The map as a drawing: the same code paints the screen and map.png. Everything here only reads.
 // view = { cx, cy: world point at the middle, s: pixels a metre, w, h: pixels, k: size of text and lines }
+import { MARKS } from '../marks.js';
 import { HALF_M, RESOURCES, LIMITS } from '../constants.js';
-import { siteCorners, siteFrame, centroid } from '../geometry.js';
+import { siteCorners, siteFrame, centroid, banks, inPolygon } from '../geometry.js';
+import { BIOMES } from '../colour.js';
 import { windAt, dayCurve } from '../climate.js';
 
 export const GEOLOGY = { forest: '#2f7d4a', alluvium: '#c8a35c', limestone: '#d8d2b8', volcanic: '#7c5a52', iron_hill: '#b04a2e', coal_measures: '#3a3f4a', old_seabed: '#9a78b4', dark_belt: '#3d5648',
-  basin_beds: '#a07f45', salt_dome: '#eadfe6', red_soil: '#cf5f3a', limestone_granite_contact: '#8a78c8', dry_lake: '#efe6cf', quartz_veins: '#a9d3ea', black_sand: '#4a4b57', granite: '#a8a3a0' };
+  basin_beds: '#a07f45', salt_dome: '#eadfe6', red_soil: '#cf5f3a', limestone_granite_contact: '#8a78c8', dry_lake: '#efe6cf', quartz_veins: '#a9d3ea', black_sand: '#4a4b57', granite: '#a8a3a0', lava: '#3b3334', sandstone: '#d59a66', salt_flat: '#efe6da' };
+export const KINDS = Object.keys(BIOMES);
 export const words = (id) => { const s = String(id).replace(/_/g, ' '); return s[0]?.toUpperCase() + s.slice(1); };
 const INK = '#161c20', PAPER = 'rgba(241,244,240,0.9)', WARM = '#c8641e', WATER = '#1f5f8a';
 const FONT = 'system-ui, sans-serif';
@@ -64,6 +67,13 @@ function slopeImage(world) {
     return Math.atan(s / step) * 57.29578;
   });
 }
+// Every kind of country in its own colour, water and ice on top
+function kindsImage(world, kinds) {
+  const { n, waterKind, frozen, ice } = world, q = n > 1009 ? 2 : 1, m = Math.floor((n - 1) / q) + 1, rgb = KINDS.map((id) => [1, 3, 5].map((i) => parseInt(BIOMES[id].map.slice(i, i + 2), 16)));
+  return kept(world).kinds ??= image(m, (d) => {
+    for (let i = 0; i < m * m; i++) { const j = Math.floor(i / m) * q * n + (i % m) * q, c = waterKind[j] ? (frozen[j] ? [214, 229, 238] : [47, 104, 148]) : ice[j] ? [244, 250, 253] : rgb[kinds[j]] ?? [128, 128, 128]; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
+  });
+}
 // The day only scales one swing (contract: mean + swing x dayCurve), so 05:00 and 14:00 give every hour.
 export function tempImage(temp, hour) {
   if (temp.img && temp.hour === hour) return temp.img;
@@ -75,9 +85,16 @@ export function tempImage(temp, hour) {
 // ---- labels: placed best first, each only where it touches nothing already placed
 class Labels {
   constructor(g, v) { this.g = g; this.v = v; this.boxes = []; this.list = []; }
-  block(x, y, r) { this.boxes.push([x - r, y - r, x + r, y + r]); }
+  block(x, y, r, soft = false) { const b = [x - r, y - r, x + r, y + r]; b.soft = soft; this.boxes.push(b); }   // soft: a region's name may lie over it if there is no other room
   add(rank, text, x, y, o = {}) { if (text) this.list.push({ rank, text: String(text), x, y, size: 11, r: 0, colour: INK, weight: 500, ...o }); }
-  free(b) { return b[0] > 2 && b[1] > 2 && b[2] < this.v.w - 2 && b[3] < this.v.h - 2 && !this.boxes.some((a) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]); }
+  free(b, hard = false) { return b[0] > 2 && b[1] > 2 && b[2] < this.v.w - 2 && b[3] < this.v.h - 2 && !this.boxes.some((a) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1] && !(hard && a.soft)); }
+  // Places in sight inside a region where its name could stand, the ones nearest its middle first. A net of at most 60 by 60: zoomed in, a region is many screens wide
+  inside(l, w, h) {
+    const { v } = this, P = l.within, xs = P.map((p) => X(v, p[0])), ys = P.map((p) => Y(v, p[1])), out = [];
+    const x0 = Math.max(w / 2, Math.min(...xs)), x1 = Math.min(v.w - w / 2, Math.max(...xs)), y0 = Math.max(h / 2, Math.min(...ys)), y1 = Math.min(v.h - h / 2, Math.max(...ys)), dx = Math.max(w * 0.12, (x1 - x0) / 60), dy = Math.max(h * 0.25, (y1 - y0) / 60);
+    for (let y = y0; y < y1; y += dy) for (let x = x0; x < x1; x += dx) if ([[0, 0], [w * 0.42, 0], [-w * 0.42, 0]].every(([a, b]) => inPolygon(P, (x + a - v.w / 2) / v.s + v.cx, v.cy - (y + b - v.h / 2) / v.s))) out.push([x - w / 2, y - h / 2, false, Math.hypot(x - l.x, (y - l.y) * 1.5)]);
+    return out.sort((a, b) => a[3] - b[3]);
+  }
   flush() {
     const { g, v: { k } } = this; g.textBaseline = 'middle'; g.lineJoin = 'round';
     for (const l of this.list.sort((a, b) => a.rank - b.rank)) {
@@ -87,7 +104,8 @@ class Labels {
         ? [[0, 0], [0, 1], [0, -1], [0, 2], [0, -2], [0.5, 0], [-0.5, 0], [0.5, 1.5], [-0.5, 1.5], [0.5, -1.5], [-0.5, -1.5], [0, 3.5], [0, -3.5]].map(([a, b]) => [l.x - w / 2 + a * w, l.y - h / 2 + b * h])
         : [[r, -h / 2], [-r - w, -h / 2], [-w / 2, -u - h], [-w / 2, u], ...(l.rx ? [] : [[r * 0.7, -r * 0.7 - h], [r * 0.7, r * 0.7], [-r * 0.7 - w, -r * 0.7 - h], [-r * 0.7 - w, r * 0.7]]), [r, -u - h * 1.6], [r, u + h * 0.6], [-r - w, -u - h * 1.6], [-r - w, u + h * 0.6]].map(([a, b]) => [l.x + a, l.y + b]);
       if (!l.centre && l.rank <= 30) for (const q of [18, 32, 48]) for (const [a, b] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0, -1], [0, 1]]) spots.push([l.x + a * (r + q * k) - (a < 0 ? w : a ? 0 : w / 2), l.y + b * (u + q * k) - h / 2, true]);
-      const at = spots.find(([x, y]) => this.free([x - p, y - p, x + w + p, y + h + p]));
+      const box = ([x, y]) => [x - p, y - p, x + w + p, y + h + p], search = (list, hard) => list.find((q) => this.free(box(q), hard)); let at = search(spots);
+      if (!at && l.within) { const more = this.inside(l, w, h); at = search(more) ?? search(spots, true) ?? search(more, true); }
       if (!at) continue;
       if (at[2]) { const ex = Math.max(at[0], Math.min(at[0] + w, l.x)), ey = at[1] + h / 2; g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(ex, ey); pen(g, PAPER, 3 * k); pen(g, INK, k); }   // pushed away: a leader line
       this.boxes.push([at[0] - p, at[1] - p, at[0] + w + p, at[1] + h + p]);
@@ -111,6 +129,8 @@ export function middle(pts, f = 0.5) {
   const t = seg[i] ? s / seg[i] : 0, a = pts[i], b = pts[i + 1] ?? a;
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
+// A trodden path: thin and broken, so it never looks like a track or a cable.
+function trailLine(g, v, pts) { const k = v.k, w = Math.min(1.5, Math.max(0.7, v.s / k * 5)); trace(g, v, pts); g.lineJoin = 'round'; pen(g, 'rgba(244,239,226,0.75)', 2.8 * w * k); pen(g, '#6a5230', 1.3 * w * k, [4 * w * k, 3 * w * k]); }
 function routeLine(g, v, r, pts, soft) {
   const { k } = v; trace(g, v, pts); g.lineJoin = 'round'; g.lineCap = 'butt';
   if (r.kind === 'rail') { pen(g, PAPER, 5.5 * k); pen(g, INK, 3.4 * k); pen(g, '#fff', 1.6 * k, [6 * k, 6 * k]); }
@@ -156,9 +176,9 @@ export function drawMap(g, v, D, S) {
   g.imageSmoothingEnabled = v.s * W.step < 14; g.imageSmoothingQuality = 'high';
 
   // ground
-  if (on.temperature || on.slope) {
+  if (on.temperature || on.slope || (on.biomes && D.kinds)) {
     square(g, v, relief(W), pad); g.globalCompositeOperation = 'multiply';
-    if (on.temperature && D.temp) { g.imageSmoothingEnabled = true; square(g, v, tempImage(D.temp, S.hour), HALF_M / (D.temp.n - 1)); } else if (on.slope) square(g, v, slopeImage(W), 0);
+    if (on.temperature && D.temp) { g.imageSmoothingEnabled = true; square(g, v, tempImage(D.temp, S.hour), HALF_M / (D.temp.n - 1)); } else if (on.slope) square(g, v, slopeImage(W), 0); else if (on.biomes) square(g, v, kindsImage(W, D.kinds), pad);
     g.globalCompositeOperation = 'source-over';
   } else square(g, v, D.img, pad);
   if (on.geology) for (const o of L.geology ?? []) {
@@ -170,7 +190,9 @@ export function drawMap(g, v, D, S) {
     g.lineJoin = g.lineCap = 'round';
     for (const o of W.geometry?.sea ?? []) { trace(g, v, o.polygon, true); pen(g, WATER, 1.2 * k); }
     for (const o of W.geometry?.rivers ?? []) {
-      trace(g, v, o.points); pen(g, WATER, Math.max(1.8 * k, (o.width ?? 8) * v.s)); if ((o.width ?? 8) * v.s > 4 * k) pen(g, '#4d94bd', (o.width ?? 8) * v.s - 2 * k);
+      const wide = (o.points.at(-1)[3] ?? o.width ?? 8) * v.s;                                  // narrow at the spring, wide at the mouth
+      if (wide > 3 * k) { trace(g, v, (kept(W).banks ??= new Map()).get(o.id) ?? kept(W).banks.set(o.id, banks(o.points, o.width ?? 8)).get(o.id), true); g.fillStyle = '#4d94bd'; g.fill(); pen(g, WATER, 1.2 * k); }
+      else { trace(g, v, o.points); pen(g, WATER, Math.max(1.8 * k, wide)); }
       const p = middle(o.points); labels.add(42, o.name, X(v, p[0]), Y(v, p[1]), { italic: true, colour: '#154a70', r: 2 * k });
     }
     for (const o of W.geometry?.lakes ?? []) {
@@ -204,6 +226,7 @@ export function drawMap(g, v, D, S) {
     const e = L.early_access, r = LIMITS.early_access_m / 2; trace(g, v, [[e.x - r, e.y - r], [e.x + r, e.y - r], [e.x + r, e.y + r], [e.x - r, e.y + r]], true); pen(g, PAPER, 4 * k); pen(g, WARM, 1.8 * k, [12 * k, 5 * k]);
     labels.add(44, 'Early Access, 3 × 3 km', X(v, e.x), Y(v, e.y + r), { colour: '#8f4310' });
   }
+  if (on.trails) for (const t of L.trails ?? []) trailLine(g, v, t.points);
   if (on.wind) windArrows(g, v, D, S);
   if (on.routes) for (const r of W.geometry?.routes ?? L.routes ?? []) {
     const line = r.line ?? r.points, ok = usable('routes', r); fade(ok); routeLine(g, v, r, line); g.globalAlpha = 1;
@@ -222,17 +245,27 @@ export function drawMap(g, v, D, S) {
     const x = X(v, o.x), y = Y(v, o.y); fade(o === L.start || S.era >= 8); g.beginPath(); g.arc(x, y, 5.5 * k, 0, 7); pen(g, PAPER, 4 * k); pen(g, o === L.start ? WARM : INK, 2 * k); g.beginPath(); g.arc(x, y, 1.8 * k, 0, 7); g.fillStyle = INK; g.fill();
     g.globalAlpha = 1; labels.block(x, y, 6 * k); if (name && S.era >= 8) labels.add(45, name, x, y, { r: 6 * k, size: 10.5 });
   }
+  if (on.marks) for (const o of L.marks ?? []) if (inView(o.x, o.y)) {
+    const x = X(v, o.x), y = Y(v, o.y), s = Math.min(1.5, Math.max(0.62, v.s / k * 5.2)); markSign(g, o.kind, x, y, s * k); labels.block(x, y, 6 * s * k, true);
+    if (o.name) labels.add(33, o.name, x, y, { r: 8 * s * k, size: 10.5, colour: '#3a3127' });
+  }
   if (on.landmarks) for (const o of L.regions ?? []) if (o.landmark && inView(o.landmark.x, o.landmark.y)) {
     const x = X(v, o.landmark.x), y = Y(v, o.landmark.y), ok = usable('regions', o); fade(ok); landmarkSign(g, x, y, 7 * k, k); g.globalAlpha = 1; labels.block(x, y, 7 * k);
     if (ok) labels.add(12, o.landmark.name, x, y, { r: 7 * k, weight: 600, size: 11.5, colour: '#8f4310' });
   }
+  if (on.labels) for (const o of L.places ?? []) if (inView(o.x, o.y)) labels.add(35, o.name, X(v, o.x), Y(v, o.y), { centre: true, italic: true, size: 10.5, colour: '#3a4246' });
   if (on.regions || on.labels) for (const o of L.regions ?? []) {
     const c = centroid(o.polygon), ok = usable('regions', o);
-    labels.add(5, `${(o.name ?? o.id).toUpperCase()}\nEra ${eras(o.eras)}`, X(v, c[0]), Y(v, c[1]), { centre: true, size: 13, weight: 650, space: 1.6, alpha: ok ? 1 : 0.6 });
+    labels.add(5, `${(o.name ?? o.id).toUpperCase()}\nEra ${eras(o.eras)}`, X(v, c[0]), Y(v, c[1]), { centre: true, size: 13, weight: 650, space: 1.6, alpha: ok ? 1 : 0.6, within: o.polygon });
   }
   g.restore();
   g.strokeStyle = '#56646b'; g.lineWidth = k; g.strokeRect(X(v, -HALF_M), Y(v, HALF_M), 2 * HALF_M * v.s, 2 * HALF_M * v.s);
   if (on.labels) { g.save(); labels.flush(); g.restore(); }
+}
+// A waymark's own outline, dark with a light edge. s: pixels for each unit of its 16 x 14 box
+const signs = {};
+export function markSign(g, kind, x, y, s, ink = '#2a2420', edge = 'rgba(247,244,234,0.92)') {
+  const p = signs[kind] ??= new Path2D(MARKS[kind]?.symbol ?? 'M-4 4L0-4L4 4Z'); g.save(); g.translate(x, y); g.scale(s, s); g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = 3.4; g.stroke(p); g.fillStyle = ink; g.fill(p); g.restore();
 }
 // The viewshed as a picture: hidden ground goes dark, seen ground keeps its colours.
 export const sightImage = (seen, n) => image(n, (d) => { for (let i = 0; i < n * n; i++) if (!seen[i]) { const j = i * 4; d[j] = 14; d[j + 1] = 19; d[j + 2] = 26; d[j + 3] = 165; } });

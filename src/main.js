@@ -1,5 +1,5 @@
 // The planner's state and wiring. Drawing is in ui/draw.js, the workers in ui/engine.js, panels in ui/panels.js.
-import { LIMITS } from './constants.js';
+import { LIMITS, MAP_VERSION } from './constants.js';
 import { climateAt } from './climate.js';
 import { inPolygon } from './geometry.js';
 import { $, el, fmt, clock, download } from './ui/dom.js';
@@ -7,37 +7,42 @@ import { createEngine } from './ui/engine.js';
 import { createMap } from './ui/map.js';
 import { createBrush } from './ui/brush.js';
 import { createSection } from './ui/section.js';
-import { drawMap, furniture, heightAt, sightImage, trace, words, X, Y } from './ui/draw.js';
+import { drawMap, furniture, heightAt, sightImage, trace, X, Y, KINDS } from './ui/draw.js';
+import { BIOMES } from './colour.js';
 import { createEditor, itemOf } from './ui/editor.js';
 import { leftPanel, rightPanel, distanceRows, LAYERS } from './ui/panels.js';
 import { mapPng } from './ui/mappng.js';
+import { createWalking } from './ui/walking.js';
 import * as saves from './ui/saves.js';
 
 const query = new URLSearchParams(location.search);
-const S = { layoutId: null, saveName: null, edited: false, tool: 'pan', era: 8, hour: 12, moving: false, now: 0, mark: null, measure: null, checks: null, checksStep: 0, checksStale: false,
-  layers: { regions: true, geology: false, deposits: true, water: true, sites: true, routes: true, landmarks: true, labels: true, contours: true, grid: false, early: true, wind: false, temperature: false, slope: false, sight: false } };
+const S = { layoutId: null, saveName: null, edited: false, tool: 'pan', era: 8, hour: 12, moving: false, now: 0, mark: null, spot: null, measure: null, checks: null, checksStep: 0, checksStale: false,
+  layers: { regions: true, biomes: false, geology: false, deposits: true, water: true, sites: true, routes: true, landmarks: true, marks: true, trails: true, labels: true, contours: true, grid: false, early: true, wind: false, temperature: false, slope: false, sight: false } };
 const TOOLS = ['pan', 'edit', 'brush', 'measure', 'section'];
-const D = { layout: null, world: null, img: null, contours: null, temp: null, reach: null, sight: null };
+const D = { layout: null, world: null, img: null, kinds: null, contours: null, temp: null, reach: null, sight: null };
 const app = { S, index: [], get layout() { return D.layout; } };
+const LATER = 'They run on the full map, in a few seconds.';
 const status = (text, busy = false) => { $('status').textContent = text; $('status').className = busy ? 'busy' : ''; };
 
 // ---- "ready": the full world and its checks for whatever layout is current
 let ready, isReady;
-const waitAgain = () => { if (!ready || isReady.done) { let yes; ready = new Promise((r) => { yes = r; }); isReady = { yes, done: false }; } };
+const waitAgain = () => { if (!ready || isReady.done) { let yes, no; ready = new Promise((r, n) => { yes = r; no = n; }); ready.catch(() => {}); isReady = { yes, no, done: false }; } };
 waitAgain();
 
 const engine = createEngine({
   busy: (t) => status(t, true),
-  error: (t) => status(`Something went wrong: ${t}`),
+  error: (t) => { status(`Something went wrong: ${t}`); if (walking.on && !isReady.done) { isReady.no(new Error(t)); ready = null; waitAgain(); } },   // the walk waits for the full map: it hears that none is coming
   world(m, current) {
-    D.world = m.world; D.img?.close?.(); D.img = m.img; D.temp = m.temp; three.stale = true;
+    D.world = m.world; D.img?.close?.(); D.img = m.img; D.kinds = m.kinds; D.temp = m.temp; three.stale = true;
     if (!S.layers.water) repaintBase();
     if (three.on) three.update();
     section.refresh(); askSight(); map.draw(); hover();
+    if (current && m.world.step === 4 && (!S.edited || walking.walk)) engine.lay(D.layout, D.world);
   },
   contours(c) { D.contours = c; map.draw(); },
   checks(m, current) {
-    S.checks = m.result; S.checksStep = m.step; S.checksStale = !current; S.checksNote = m.result ? '' : 'The checks are not available.'; S.mark = null; right.checks(); section.refresh(); if (S.era < 8) { veil(); if (current) askReach(); map.draw(); }
+    const rough = m.step > 4 && !S.edited;                              // nobody has changed this layout: what the rough first map says about it would only be wrong
+    S.checks = rough ? null : m.result; S.checksStep = m.step; S.checksStale = !current; S.checksNote = rough ? LATER : m.result ? '' : 'The checks are not available.'; S.mark = null; right.checks(); section.refresh(); if (S.era < 8) { veil(); if (current) askReach(); map.draw(); }
     if (!current) return;
     if (m.step > 4) { status('Coarse map; the full map follows', true); return; }
     status('Full map');
@@ -50,9 +55,9 @@ const editor = createEditor({ layout: () => D.layout, snapshot: () => pack(), vi
 app.editor = editor;
 const brush = app.brush = createBrush({ D, view: () => map.view, begin: () => { editor.keep(); engine.hold(); waitAgain(); }, commit: () => changed(false, true) });
 const map = createMap($('map'), {
-  moving: () => (S.moving && S.layers.wind && !three.on) || brush.active,
+  moving: () => (S.moving && S.layers.wind && !three.on && !walking.on) || brush.active,
   paint(g, v, now) {
-    S.now = now; if (three.on) return; brush.tick(now); const { k, w } = v, h = v.h - section.height * k; S.reserved = [[0, h - (S.layers.temperature || S.layers.slope ? 100 : 50) * k, 235 * k, h], [w - 60 * k, h - 115 * k, w, h], [0, h, w, v.h]]; drawMap(g, v, D, S); if (!D.world) return;
+    S.now = now; if (three.on || walking.on) return; brush.tick(now); const { k, w } = v, h = v.h - section.height * k; S.reserved = [[0, h - (S.layers.temperature || S.layers.slope ? 100 : 50) * k, 235 * k, h], [w - 60 * k, h - 115 * k, w, h], [0, h, w, v.h]]; drawMap(g, v, D, S); if (!D.world) return;
     if (S.tool === 'edit' || editor.sel) { if (S.tool === 'edit') editor.draw(g, v); else { const o = itemOf(D.layout, editor.sel); ring(g, v, editor.sel.part === 'landmark' ? o.landmark : o); } }
     drawMeasure(g, v); drawMark(g, v); if (S.tool === 'section') section.drawOn(g, v); if (S.tool === 'brush') brush.drawOn(g); furniture(g, v, S, 14 * k, h - 14 * k);
   },
@@ -66,7 +71,7 @@ const map = createMap($('map'), {
     let best = null, d = 12 * map.view.k;                 // Look: click a deposit or a site for its numbers
     for (const kind of ['deposits', 'sites']) (S.layers[kind] ? D.layout[kind] ?? [] : []).forEach((o, i) => { const e = Math.hypot(X(map.view, o.x) - sx, Y(map.view, o.y) - sy); if (e < d) { d = e; best = { kind, i }; } });
     if (S.layers.landmarks) (D.layout.regions ?? []).forEach((o, i) => { const e = o.landmark ? Math.hypot(X(map.view, o.landmark.x) - sx, Y(map.view, o.landmark.y) - sy) : d; if (e < d) { d = e; best = { kind: 'regions', i, part: 'landmark' }; } });
-    editor.select(best);
+    editor.select(best); const o = best && itemOf(D.layout, best); app.setSpot(o ? (best.part === 'landmark' ? o.landmark : o) : { x, y });
   },
   double: (sx, sy, x, y) => { if (S.tool === 'edit') editor.double(sx, sy, x, y); else if (S.tool === 'section') section.finish(); else if (S.tool === 'pan') map.zoom(2, sx, sy); },
 });
@@ -75,7 +80,10 @@ function ring(g, v, o, r = 13) {
   g.beginPath(); g.arc(X(v, o.x), Y(v, o.y), r * v.k, 0, 7); g.strokeStyle = '#14191c'; g.lineWidth = 4.5 * v.k; g.stroke(); g.strokeStyle = '#ffb066'; g.lineWidth = 2.2 * v.k; g.stroke();
 }
 const path = (g, v, line) => { trace(g, v, line); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#14191c'; g.lineWidth = 6 * v.k; g.stroke(); g.strokeStyle = '#ffb066'; g.lineWidth = 3 * v.k; g.stroke(); };
-function drawMark(g, v) { if (S.mark) { if (S.mark.line?.length > 1) path(g, v, S.mark.line); ring(g, v, S.mark, 16); } }
+function drawMark(g, v) {
+  if (S.mark) { if (S.mark.line?.length > 1) path(g, v, S.mark.line); for (const p of S.mark.points ?? []) ring(g, v, { x: p[0], y: p[1] }, 10); ring(g, v, S.mark, 16); }
+  if (S.spot) ring(g, v, S.spot, 6);
+}
 function drawMeasure(g, v) {
   const m = S.measure; if (S.tool !== 'measure' || !m?.a) return;
   if (m.b) { trace(g, v, [m.a, m.b]); g.setLineDash([5 * v.k, 5 * v.k]); g.strokeStyle = '#14191c'; g.lineWidth = 1.5 * v.k; g.stroke(); g.setLineDash([]); }
@@ -92,22 +100,29 @@ $('readout').append(el('span', {}, 'x, y ', out.pos), el('span', {}, 'Height ', 
 out.pos.style.minWidth = '88px'; out.height.style.minWidth = '118px'; out.slope.style.minWidth = '34px'; out.temp.style.minWidth = '104px';
 function hover() {
   const { world: W, layout: L } = D, [x, y] = cursor ?? [];
-  if (!W || !cursor || Math.abs(x) > 4032 || Math.abs(y) > 4032) { for (const k in out) out[k].textContent = '–'; out.place.textContent = ''; return; }
+  if (!W || !cursor || Math.abs(x) > 4032 || Math.abs(y) > 4032) { for (const k in out) out[k].textContent = '–'; out.place.textContent = ''; legend(null); return; }
   const h = heightAt(W, x, y), d = W.step, gx = (heightAt(W, x + d, y) - heightAt(W, x - d, y)) / (2 * d), gy = (heightAt(W, x, y + d) - heightAt(W, x, y - d)) / (2 * d);
   const i = Math.round((4032 - y) / d) * W.n + Math.round((x + 4032) / d), wet = W.waterKind[i], top = wet ? W.waterLevel[i] : h;
   out.pos.textContent = `${fmt(x)}, ${fmt(y)}`; out.height.textContent = wet ? `${fmt(top)} m, ${fmt(top - h)} m deep` : `${fmt(h)} m`; out.slope.textContent = `${fmt(Math.atan(Math.hypot(gx, gy)) * 57.29578)}°`;
   const r = (L.regions ?? []).find((q) => inPolygon(q.polygon, x, y));
   out.temp.textContent = L.regions?.length ? `${fmt(climateAt(L, x, y, top, S.hour), 1)} °C at ${clock(S.hour)}` : '–';
-  out.place.textContent = [wet ? (W.frozen[i] ? 'Frozen water' : ['', 'Lake', 'River', 'Sea'][wet]) : W.ice[i] ? 'Glacier ice' : '', r ? `${r.name ?? r.id}${r.biome ? `: ${words(r.biome).toLowerCase()}` : ''}` : 'Between regions'].filter(Boolean).join('. ');
+  out.place.textContent = [wet ? (W.frozen[i] ? 'Frozen water' : ['', 'Lake', 'River', 'Sea'][wet]) : W.ice[i] ? 'Glacier ice' : '', wet || !D.kinds ? '' : BIOMES[KINDS[D.kinds[i]]]?.name, r ? r.name ?? r.id : 'Between regions'].filter(Boolean).join('. '); legend(wet ? null : D.kinds?.[i]);
+}
+
+// The key to the Biomes layer; the kind under the cursor stands out
+function legend(kind) {
+  const box = $('legend'), on = S.layers.biomes && !three.on; box.hidden = !on; if (!on) return;
+  if (!box.childElementCount) box.append(...KINDS.map((id) => el('span', {}, el('i', { style: `background:${BIOMES[id].map}` }), BIOMES[id].name)));
+  for (let i = 0; i < KINDS.length; i++) box.children[i].toggleAttribute('data-here', i === kind);
 }
 
 // ---- controls (also window.AA's)
 app.setLayer = (name, on) => {
   if (!(name in S.layers)) return;
   S.layers[name] = !!on;
-  if (on && name === 'temperature') S.layers.slope = false; if (on && name === 'slope') S.layers.temperature = false;   // one ground colouring at a time
+  const grounds = ['temperature', 'slope', 'biomes']; if (on && grounds.includes(name)) for (const q of grounds) if (q !== name) S.layers[q] = false;   // one ground colouring at a time
   if (name === 'water') repaintBase(); if (name === 'sight' && on) askSight();
-  left.controls(); map.draw();
+  left.controls(); legend(null); map.draw();
 };
 app.setMoving = (on) => { S.moving = on; if (on) S.layers.wind = true; left.controls(); map.draw(); };
 app.setHour = (h) => { S.hour = ((+h % 24) + 24) % 24; left.controls(); hover(); three.view?.setHour(S.hour); map.draw(); };
@@ -141,7 +156,7 @@ async function askSight() {
 }
 app.sightText = (id) => { const q = D.sight?.landmarks.find((o) => o.id === id); return !q ? 'Landmark: sight from the field station not worked out yet.' : q.visible ? `Landmark: visible from the field station, ${fmt(q.distance_m)} m away.` : `Landmark: hidden from the field station. The line to its top runs ${fmt(Math.max(1, -q.clearance_m))} m under the ground at ${fmt(q.x)}, ${fmt(q.y)}.`; };
 app.setTool = (tool) => {
-  if (S.tool === tool) return; S.tool = tool; if (tool !== 'edit') editor.adding = null; if (tool === 'measure') S.measure = {};
+  if (S.tool === tool) return; S.tool = tool; if (tool !== 'pan') app.setSpot(null); if (tool !== 'edit') editor.adding = null; if (tool === 'measure') S.measure = {};
   for (const t of TOOLS) $(`tool-${t}`).setAttribute('aria-pressed', String(t === tool));
   $('map').style.cursor = ['measure', 'section'].includes(tool) ? 'crosshair' : ''; section.open(tool === 'section'); left.edit(); right.distance(); map.draw();
 };
@@ -151,6 +166,7 @@ app.showMark = (i) => {
   else if (i.line?.length) { const xs = i.line.map((p) => p[0]), ys = i.line.map((p) => p[1]), [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; S.mark.x = undefined; map.goTo((a + b) / 2, (c + d) / 2, Math.min(v.w / (b - a + 200), v.h / (d - c + 200)) * 0.85); }
   map.draw();
 };
+app.heightAt = (x, y) => D.world ? heightAt(D.world, x, y) : 0;
 app.showItem = () => { const o = itemOf(D.layout, editor.sel); if (!o) return; const p = o.x !== undefined ? [[o.x, o.y]] : o.polygon ?? o.points, x = p.map((q) => q[0]), y = p.map((q) => q[1]); map.goTo((Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2); };
 
 // ---- distance tool
@@ -166,6 +182,16 @@ async function measureClick(x, y) {
   } catch (e) { m.error = `${e.message} Click again.`; }
   right.distance(); map.draw();
 }
+
+// ---- the walk, only loaded when asked for
+const walking = createWalking({ D, S, engine, full: async () => { if (!isReady.done) { engine.fullNow(D.layout); await ready; } }, left: (s) => { if (s) { S.mark = { x: s.x, y: s.y }; status('You were here. Walk goes on from this place.'); } map.draw(); } });
+app.walk = async (at, hour) => { if (!D.layout) return null; if (three.on) app.view3d(false); try { return await walking.open(at, hour); } catch (e) { status(`The walk could not start: ${e.message}`); return null; } };
+// A clicked place: what it is like, and the way into it
+app.setSpot = (p) => { S.spot = p && Math.abs(p.x) <= 4032 && Math.abs(p.y) <= 4032 ? { x: Math.round(p.x), y: Math.round(p.y) } : null; right.spot(); map.draw(); };
+app.spotText = () => {
+  const { x, y } = S.spot, W = D.world; if (!W) return ''; const i = Math.round((4032 - y) / W.step) * W.n + Math.round((x + 4032) / W.step), wet = W.waterKind[i], z = wet ? W.waterLevel[i] : W.h[i];
+  return `${fmt(x)}, ${fmt(y)}. ${fmt(z)} m, ${fmt(climateAt(D.layout, x, y, z, S.hour), 1)} °C at ${clock(S.hour)}. ${wet ? 'Water' : W.ice[i] ? 'Glacier ice' : BIOMES[KINDS[D.kinds?.[i]]]?.name ?? ''}`;
+};
 
 // ---- 3D, only loaded when asked for
 const three = { on: false, view: null, stale: true, job: null, ms: null };
@@ -189,7 +215,7 @@ app.view3d = async (preset) => {
     try { const m = await import('./view3d.js'); $('view3d').hidden = false; three.view = await m.create3D($('view3d')); }
     catch (e) { console.warn(e.message); $('view3d').hidden = true; note('The 3D view is not available.'); three.gone = setTimeout(note, 5000); return false; }
   }
-  three.on = on; $('view3d').hidden = !on; $('presets').hidden = !on; $('tool-3d').setAttribute('aria-pressed', String(on)); document.querySelector('.zoom').hidden = on;
+  three.on = on; legend(null); $('view3d').hidden = !on; $('presets').hidden = !on; $('tool-3d').setAttribute('aria-pressed', String(on)); document.querySelector('.zoom').hidden = on;
   if (S.tool === 'section') section.open(!on);
   if (!on) { three.view?.show(false); map.draw(); return false; }
   $('presets').replaceChildren(...[['overview', 'Overview'], ...(D.layout?.regions ?? []).map((r) => [r.id, r.landmark?.name ?? r.name])].map(([q, name]) => el('button', { onclick: () => three.view.lookAt(q) }, name)));
@@ -199,7 +225,7 @@ app.view3d = async (preset) => {
 
 // ---- the layout: loading, changes, undo, saves
 let saveTimer = 0;
-const autosave = () => { clearTimeout(saveTimer); saveTimer = 0; if (!saves.set('autosave', S.edited ? { base: S.layoutId, name: S.saveName, layout: D.layout } : { base: S.layoutId })) status('The working copy could not be saved: the storage is full or blocked.'); };
+const autosave = () => { clearTimeout(saveTimer); saveTimer = 0; if (!saves.set('autosave', S.edited ? { base: S.layoutId, name: S.saveName, layout: D.layout, made: MAP_VERSION } : { base: S.layoutId })) status('The working copy could not be saved: the storage is full or blocked.'); };
 const autosaveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(autosave, 400); };
 addEventListener('pagehide', () => { if (saveTimer) autosave(); });
 let liveAt = 0;
@@ -212,9 +238,10 @@ app.changed = changed;
 app.clearSculpt = () => { if (!D.layout.sculpt) return; editor.keep(); delete D.layout.sculpt; changed(false); };
 function refresh() { left.layout(); left.edit(); right.distance(); right.checks(); undoButtons(); map.draw(); if (three.on) left.controls(); }
 const undoButtons = () => { $('undo').disabled = !editor.undo.length; $('redo').disabled = !editor.redo.length; };
-function show(layout, { id = S.layoutId, name = null, edited = false, now = true } = {}) {
-  D.layout = layout; Object.assign(S, { layoutId: id, saveName: name, edited, mark: null, checksStale: true }); editor.sel = null; editor.adding = null; S.measure = S.measure && {};
-  waitAgain(); engine.update(layout, { now }); refresh(); right.item(); left.files(); left.controls();
+function show(layout, { id = S.layoutId, name = null, edited = false, now = true, notice = null } = {}) {
+  if (!edited && id !== S.layoutId) Object.assign(S, { checks: null, checksNote: LATER });
+  D.layout = layout; Object.assign(S, { layoutId: id, saveName: name, edited, notice, mark: null, checksStale: true }); editor.sel = null; editor.adding = null; S.measure = S.measure && {};
+  S.spot = null; waitAgain(); engine.update(layout, { now }); refresh(); right.item(); right.spot(); left.files(); left.controls();
 }
 // Undo covers whole loads too, so picking another layout never loses work. A snapshot carries its origin.
 const pack = (layout = D.layout, from = { id: S.layoutId, name: S.saveName, edited: S.edited }) => JSON.stringify({ layout, from });
@@ -246,6 +273,8 @@ app.exportFile = async (file) => {
   try {
     if (file === 'world.json') download(file, JSON.stringify(await engine.ask('worldJson'), null, 1), 'application/json');
     else if (file === 'height.png') download(file, await engine.ask('heightPng'), 'image/png');
+    else if (file === 'climate.png') download(file, await engine.ask('climatePng'), 'image/png');
+    else if (file === 'biomes.png') download(file, await engine.ask('biomesPng'), 'image/png');
     else download(file, await AA.mapPng());
     status(`${file} is written`);
   } catch (e) { status(`${file} could not be written: ${e.message}`); }
@@ -256,23 +285,24 @@ const left = leftPanel($('left'), app), right = rightPanel($('right'), app);
 left.controls(); left.files(); right.checks();
 $('undo').onclick = () => app.undo(); $('redo').onclick = () => app.undo(true);
 for (const t of TOOLS) $(`tool-${t}`).onclick = () => { if (three.on) app.view3d(false); app.setTool(t); };
-$('tool-3d').onclick = () => app.view3d(three.on ? false : 'overview');
+$('tool-3d').onclick = () => app.view3d(three.on ? false : 'overview'); $('walk-open').onclick = () => app.walk();
 $('zoom-in').onclick = () => map.zoom(1.5); $('zoom-out').onclick = () => map.zoom(1 / 1.5); $('zoom-fit').onclick = map.fit;
 addEventListener('keydown', (e) => {
+  if (walking.on) return;                             // the keys are the walk's
   const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range]), select, textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { if (typing && e.target.type !== 'number') return; e.preventDefault(); if (typing) e.target.blur(); app.undo(e.shiftKey); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') { editor.cancel(); S.mark = null; if (S.tool === 'section') section.clear(); if (S.measure) S.measure = {}; right.distance(); map.draw(); }
+  if (e.key === 'Escape') { editor.cancel(); S.mark = null; app.setSpot(null); if (S.tool === 'section') section.clear(); if (S.measure) S.measure = {}; right.distance(); map.draw(); }
   else if (e.key === 'Enter' && S.tool === 'section' && e.target === $('map')) section.finish();
   else if (S.tool === 'brush' && (e.key === '[' || e.key === ']')) { brush.radius = Math.max(60, Math.min(1000, Math.round(brush.radius * (e.key === ']' ? 1.2 : 1 / 1.2) / 10) * 10)); left.edit(); map.draw(); }
   else if (e.key === 'Enter' && editor.adding && e.target === $('map')) editor.finish();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'edit' && editor.sel) { e.preventDefault(); editor.remove(); }
-  else if (e.key === 'v') $('tool-pan').click(); else if (e.key === 'e') $('tool-edit').click(); else if (e.key === 'm') $('tool-measure').click(); else if (e.key === 'b') $('tool-brush').click(); else if (e.key === 's') $('tool-section').click(); else if (e.key === '3') $('tool-3d').click();
+  else if (e.key === 'v') $('tool-pan').click(); else if (e.key === 'e') $('tool-edit').click(); else if (e.key === 'm') $('tool-measure').click(); else if (e.key === 'b') $('tool-brush').click(); else if (e.key === 's') $('tool-section').click(); else if (e.key === '3') $('tool-3d').click(); else if (e.key === 'w') { e.preventDefault(); app.walk(); }
 });
 
 const AA = window.AA = {
   get ready() { return ready; }, get checks() { return S.checks; }, state: S, app, map, D, section, get three() { return three; },
-  setLayer: app.setLayer, setHour: app.setHour, setEra: app.setEra, loadLayout: app.loadLayout, view3d: app.view3d,
+  walking, walk: app.walk, setLayer: app.setLayer, setHour: app.setHour, setEra: app.setEra, loadLayout: app.loadLayout, view3d: app.view3d,
   mapPng: async (opts) => { if (!isReady.done) { engine.fullNow(D.layout); await ready; } return mapPng(D, S, opts); },
 };
 
@@ -281,12 +311,15 @@ try {
   const r = await fetch(new URL('../world/layouts/index.json', import.meta.url), { cache: 'no-cache' }); if (!r.ok) throw new Error('No layouts are here yet (world/layouts/index.json).');
   app.index = await r.json();
   const want = query.get('layout'), auto = saves.get('autosave'), known = (id) => app.index.some((l) => l.id === id);
-  let work = null; if (auto?.layout) try { work = saves.parseLayout(JSON.stringify(auto.layout)); } catch (e) { console.warn(`The working copy was skipped: ${e.message}`); }
-  if (work && !want) show(work, { id: auto.base, name: auto.name, edited: true });
+  let work = null, lost = null; if (auto?.layout) try { work = saves.parseLayout(JSON.stringify(auto.layout)); } catch (e) { lost = `Your last changes could not be opened: ${e.message} They are kept in this browser's storage as "autosave-unread".`; saves.set('autosave-unread', auto); console.warn(lost); }
+  if (work && !want) show(work, { id: auto.base, name: auto.name, edited: true, notice: auto.made === MAP_VERSION ? null : `This is your changed copy of an older map, from before v${MAP_VERSION}. ${known(auto.base) ? 'Back to shipped shows' : 'The list above has'} the new world.` });
   else {
     const [l, id] = await shipped(known(want) ? want : (app.index.find((q) => q.chosen) ?? app.index[0])?.id);
     if (work) editor.undo.push(pack(work, { id: auto.base, name: auto.name, edited: true }));   // still one Undo away
-    show(l, { id });
+    show(l, { id, notice: lost });
   }
   if (query.get('export') === 'map') app.exportFile('map.png');
+  if (query.get('walk')) {                             // ?walk=1, and for tests also x, y, yaw, pitch and hour
+    const q = (k) => query.has(k) ? Number(query.get(k)) : undefined; app.walk(Number.isFinite(q('x')) && Number.isFinite(q('y')) ? { x: q('x'), y: q('y'), yaw: q('yaw'), pitch: q('pitch') } : null, q('hour'));
+  }
 } catch (e) { status(e.message); S.checksNote = 'No map is loaded.'; right.checks(); }

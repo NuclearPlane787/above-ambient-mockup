@@ -1,0 +1,28 @@
+/* The walk's text and panels. Everything sits under .aaw, so the planner's own style.css and this one leave each other alone. */
+.aaw { --panel:rgba(26,32,36,.95); --raise:#232b30; --line:#38434a; --ink:#dfe5e4; --dim:#9fabaf; --warm:#e39a52; color-scheme:dark; position:absolute; inset:0; pointer-events:none; color:var(--ink);
+  font:13px/1.45 system-ui, sans-serif; font-variant-numeric:tabular-nums; text-align:left; -webkit-font-smoothing:antialiased; }
+.aaw * { box-sizing:border-box; } .aaw [hidden] { display:none !important; }
+.aaw .low { position:absolute; bottom:14px; display:flex; flex-direction:column; gap:6px; } .aaw .left { left:14px; align-items:flex-start; } .aaw .mid { left:50%; transform:translateX(-50%); align-items:center; }
+.aaw .readout, .aaw .way, .aaw .ride, .aaw .prompt, .aaw .toast { background:rgba(18,23,26,.78); border-radius:4px; padding:4px 10px; white-space:nowrap; }
+.aaw .readout { display:flex; gap:12px; } .aaw .readout b { font-weight:600; } .aaw .temp { min-width:58px; }
+.aaw .still { position:absolute; left:50%; top:42%; transform:translateX(-50%); background:rgba(18,23,26,.78); border-radius:4px; padding:6px 16px; font-size:15px; } .aaw .prompt, .aaw .ride { font-size:14px; } .aaw .toast { position:absolute; z-index:1; top:16px; left:50%; transform:translateX(-50%); width:max-content; max-width:min(680px, calc(100% - 40px)); white-space:normal; text-align:center; padding:7px 14px; }
+
+.aaw .holder { position:absolute; inset:0; } .aaw .holder > * { pointer-events:auto; }
+.aaw .card { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:12px 14px 14px; display:flex; flex-direction:column; gap:8px; max-height:calc(100% - 28px); outline:none; }
+.aaw .head { display:flex; align-items:center; justify-content:space-between; gap:10px; } .aaw h2 { font-size:15px; font-weight:600; margin:0; } .aaw h3 { font-size:13px; font-weight:600; margin:10px 0 4px; } .aaw .scroll > :first-child, .aaw .scroll > :first-child > h3:first-child { margin-top:0; }
+.aaw p { margin:0 0 6px; } .aaw .dim { color:var(--dim); font-size:12px; } .aaw .warm { color:var(--warm); } .aaw .big { font-size:24px; font-weight:600; line-height:1.2; }
+.aaw button, .aaw input { font:inherit; color:inherit; } .aaw button { background:var(--raise); border:1px solid var(--line); border-radius:4px; padding:4px 10px; min-height:28px; cursor:pointer; white-space:nowrap; } .aaw button:hover { border-color:var(--dim); }
+.aaw button.main { background:#3a3026; border-color:var(--warm); color:#f8d9b8; } .aaw button[aria-pressed=true] { background:#3a3026; border-color:var(--warm); color:#f8d9b8; } .aaw button.x { min-height:24px; width:26px; padding:0; font-size:16px; line-height:1; border-color:transparent; background:none; color:var(--dim); }
+.aaw :focus-visible { outline:2px solid var(--warm); outline-offset:1px; } .aaw canvas:focus-visible, .aaw .card:focus-visible { outline:none; }
+.aaw .row { display:flex; gap:6px; margin:2px 0 6px; } .aaw .row > button { flex:1 1 auto; } .aaw .two { flex-wrap:wrap; } .aaw .two > button { flex:1 1 40%; } .aaw .between { display:flex; justify-content:space-between; gap:12px; } .aaw .between > :last-child { white-space:nowrap; }
+.aaw input[type=range] { width:100%; margin:2px 0 4px; border-radius:4px; accent-color:var(--warm); } .aaw input[type=checkbox] { accent-color:var(--warm); margin:0; } .aaw label.tick { display:flex; gap:8px; align-items:center; min-height:22px; cursor:pointer; margin:4px 0; }
+.aaw .scroll { overflow-y:auto; overscroll-behavior:contain; min-height:0; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding:1px 2px; margin:0 -2px; }
+
+.aaw .keys .card { left:50%; top:50%; transform:translate(-50%,-50%); width:300px; } .aaw dl { display:grid; grid-template-columns:auto 1fr; gap:4px 18px; margin:0 0 4px; } .aaw dt { font-weight:600; } .aaw dd { margin:0; color:var(--dim); }
+.aaw .time .card { left:14px; bottom:52px; width:320px; gap:4px; } .aaw .time p { margin:6px 0 2px; } .aaw:has(.time .card) .way { display:none; }
+.aaw .trips .card { right:14px; top:14px; width:470px; max-width:calc(100% - 28px); }
+.aaw:has(.trips .card) .toast { left:14px; transform:none; max-width:min(680px, calc(100% - 512px)); }
+.aaw .places { display:grid; grid-template-columns:1fr 1fr; gap:4px; } .aaw .places button { display:flex; justify-content:space-between; gap:8px; padding:3px 8px; min-height:26px; text-align:left; white-space:nowrap; overflow:hidden; } .aaw .places span:first-child { overflow:hidden; text-overflow:ellipsis; } .aaw button.small { min-height:20px; padding:0 7px; margin-left:8px; font-size:12px; color:var(--ink); }
+.aaw ol.log { list-style:none; margin:0; padding:0; } .aaw .log li { border-top:1px solid var(--line); padding:7px 0; } .aaw .cols { display:grid; grid-template-columns:52px 66px 88px 1fr; gap:1px 8px; align-items:baseline; } .aaw .cols .wide { grid-column:2 / -1; }
+.aaw .mapbox { position:absolute; inset:0; background:#0f1315; } .aaw .mapbox canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; outline:none; } .aaw .mapbox .card { right:12px; top:12px; width:256px; max-height:calc(100% - 24px); }
+.aaw table { width:100%; border-collapse:collapse; } .aaw th { color:var(--dim); font-weight:400; font-size:12px; vertical-align:bottom; } .aaw td, .aaw th { text-align:right; padding:2px 0 2px 8px; vertical-align:top; } .aaw td { white-space:nowrap; } .aaw td:first-child, .aaw th:first-child { text-align:left; padding-left:0; white-space:normal; } .aaw td small { display:block; color:var(--dim); font-size:11.5px; } .aaw tr.all td { border-top:1px solid var(--line); font-weight:600; }

@@ -26,6 +26,15 @@ export function nearestOnLine(pts, x, y, closed = false) {
   return best;
 }
 export const polygonDistance = (poly, x, y) => inPolygon(poly, x, y) ? 0 : nearestOnLine(poly, x, y, true).d;
+// The outline of a line with a width: down one side and back up the other. A point's fourth number is its own width.
+export function banks(pts, width) {
+  const left = [], right = [];
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], k = (p[3] ?? width) / 2 / (Math.sqrt(dx * dx + dy * dy) || 1);
+    left.push([p[0] - dy * k, p[1] + dx * k]); right.push([p[0] + dy * k, p[1] - dx * k]);
+  });
+  return [...left, ...right.reverse()];
+}
 export function lineLength(pts) {
   let s = 0;
   for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);

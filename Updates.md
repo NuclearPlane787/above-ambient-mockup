@@ -1,5 +1,17 @@
 # Above Ambient (mockup): updates
 
+## v0.2.0 · 2026-12-23 · Three summits, and walking in it
+
+- **A new world: Three summits.** An ice mountain, a dead volcano and a tableland split by a gorge, with low country between them and sea on three sides. No place is the middle any more. Ten regions, 91 deposits, two or three good answers for each move from Era 4 on.
+- **In-between country.** 21 kinds of country instead of a few sharp ones. Only eight have a full set of art; the others lie between two of those, with a plant of their own. The same kind always means about the same temperature.
+- **Walk.** The same map in first person, from the planner's Walk button, with W, or from any clicked place. Ground, trees, grass, stones, water, sky, night and real shadows, all made in code. Trains, ropeways and the aircraft run on the drawn lines at their real speeds. A map on M, trips beside what the planner said, and "Where am I?", which sets you down somewhere and lets you point.
+- **Things to steer by.** 201 waymarks of 21 kinds, 17 trodden trails to every site and a few sights, and a landmark for every region.
+- **No dead ends.** The gate is the only way out of the start, also for someone who slides or jumps, and wherever you end up a way out opens.
+- **Sound,** quiet, all made in code, and three kinds of weather to look at: a blizzard that leaves snow lying, heat haze and a very cold clear night.
+- **Six more checks,** fifteen in all: several places for every resource, little empty land, no hub, a choice of sites, a big enough cold sink, no sudden borders.
+- **For the PC game:** `biomes.png`, `climate.png`, one mask for each kind of country, waymarks and trails in `world.json`, and the steps for Unreal in `world/WORLD.md`.
+- `map.png` went from 12.4 MB to under 3 MB.
+
 ## v0.1.0 · 2026-12-22 · The world planner and the first world map
 
 - A browser planner for the game's world: a map with layers for height, slope, geology, regions, temperature by the hour and wind, and a 3D view.

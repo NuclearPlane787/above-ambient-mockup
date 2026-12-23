@@ -19,8 +19,8 @@ export function fillPolygon(poly, n, step, cb) {
     }
   }
 }
-// For each grid point within `reach` of the line: cb(index, distance, z, x, y, side, z2). z and z2 are columns 2 and 3
-// at the nearest point; side is +1 to the left of the line's direction.
+// For each grid point within `reach` of the line: cb(index, distance, z, x, y, side, z2, px, py). z and z2 are columns 2 and 3
+// at the nearest point (px, py); side is +1 to the left of the line's direction.
 export function stampLine(pts, reach, n, step, cb, closed = false) {
   const best = new Map(), m = closed ? pts.length : pts.length - 1;
   for (let i = 0; i < m; i++) {
@@ -34,10 +34,10 @@ export function stampLine(pts, reach, n, step, cb, closed = false) {
       if (d2 > reach * reach) continue;
       const k = r * n + c, old = best.get(k);
       if (old && old[0] <= d2) continue;
-      best.set(k, [d2, a[2] + (b[2] - a[2]) * t, x, y, dx * (y - a[1]) - dy * (x - a[0]) >= 0 ? 1 : -1, a[3] + (b[3] - a[3]) * t]);
+      best.set(k, [d2, a[2] + (b[2] - a[2]) * t, x, y, dx * (y - a[1]) - dy * (x - a[0]) >= 0 ? 1 : -1, a[3] + (b[3] - a[3]) * t, a[0] + t * dx, a[1] + t * dy]);
     }
   }
-  for (const [k, v] of best) cb(k, Math.sqrt(v[0]), v[1], v[2], v[3], v[4], v[5]);
+  for (const [k, v] of best) cb(k, Math.sqrt(v[0]), v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
 }
 // Distance in metres from every point to the nearest point where mask is 0 (exact, Felzenszwalb and Huttenlocher).
 export function distanceInside(mask, n, step) {

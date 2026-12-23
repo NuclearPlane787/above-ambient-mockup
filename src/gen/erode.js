@@ -20,10 +20,10 @@ const shake = (i, it) => { let h = Math.imul(i ^ (it * 7919), 0x27d4eb2d); h = M
 
 // spring: how many cells must drain through a point before a stream starts to cut.
 // drain: 1 where water leaves the land (sea, lakes, rivers). Map edges drain too.
-export function erode(h, base, pin, drain, strength, n, { hard = null, spring = 0, iterations = 30, k = 0.02, pull = 0.1, talus = 0.95, step = 16, creep = 0 }) {
+export function erode(h, base, pin, drain, strength, n, { hard = null, spring = 0, iterations = 30, k = 0.02, pull = 0.1, talus = 0.95, step = 16, creep = 0, spread = false }) {
   const N = n * n, order = new Int32Array(N), recv = new Int32Array(N), done = new Uint8Array(N), area = new Float32Array(N), fill = new Float32Array(N);
   const heap = new Heap(N), dr = [-1, -1, -1, 0, 0, 1, 1, 1], dc = [-1, 0, 1, -1, 1, -1, 0, 1];
-  const inv2 = 1 / Math.sqrt(2);
+  const inv2 = 1 / Math.sqrt(2), part = new Float64Array(8);
   for (let it = 0; it < iterations; it++) {
     done.fill(0); heap.n = 0;
     for (let i = 0; i < N; i++) {
@@ -55,7 +55,13 @@ export function erode(h, base, pin, drain, strength, n, { hard = null, spring = 
       const i = r * n + c; if (!pin[i]) h[i] += creep * ((h[i - 1] + h[i + 1] + h[i - n] + h[i + n]) * 0.25 - h[i]);
     }
     area.fill(1);
-    for (let q = N - 1; q >= 0; q--) { const i = order[q]; if (recv[i] !== i) area[recv[i]] += area[i]; }
+    // spread: water shares itself among all lower neighbours by steepness, so slopes facing between the eight directions of the
+    // grid are not combed along them
+    if (spread) for (let q = N - 1; q >= 0; q--) {
+      const i = order[q]; if (recv[i] === i) continue; const r = (i / n) | 0, c = i - r * n; let t = 0;
+      for (let e = 0; e < 8; e++) { const rr = r + dr[e], cc = c + dc[e], v = rr < 0 || cc < 0 || rr >= n || cc >= n ? 0 : (fill[i] - fill[rr * n + cc]) * (e === 1 || e === 3 || e === 4 || e === 6 ? 1 : inv2); t += part[e] = v > 0 ? v * Math.sqrt(v) : 0; }
+      if (t > 0) for (let e = 0; e < 8; e++) { if (part[e]) area[(r + dr[e]) * n + c + dc[e]] += area[i] * part[e] / t; } else area[recv[i]] += area[i];
+    } else for (let q = N - 1; q >= 0; q--) { const i = order[q]; if (recv[i] !== i) area[recv[i]] += area[i]; }
     for (let q = 0; q < N; q++) {
       const i = order[q], j = recv[i]; if (pin[i] || j === i) continue;
       const diag = ((i - j) % n + n) % n !== 0 && Math.abs(((i / n) | 0) - ((j / n) | 0)) === 1;

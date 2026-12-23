@@ -47,8 +47,15 @@ export function create3D(canvas) {
       const o = new THREE.ShapeGeometry(shape); o.rotateX(-Math.PI / 2); o.translate(0, -2.5, 0); for (let i = 0; i < o.attributes.uv.count; i++) o.attributes.uv.setXY(i, 0.5, (b.n - 0.5) / b.n);
       ocean = new THREE.Mesh(o, seaMat); ocean.frustumCulled = false; scene.add(ocean);
     }
-    const geo = new THREE.ConeGeometry(0.24, 1, 5, 1), count = b.trees.matrix.length / 16; geo.translate(0, 0.5, 0); geo.setAttribute('tint', new THREE.InstancedBufferAttribute(b.trees.tint, 3));
-    trees = new THREE.InstancedMesh(geo, treeMat, 0); trees.instanceMatrix = new THREE.InstancedBufferAttribute(b.trees.matrix, 16); trees.count = count; trees.frustumCulled = false; scene.add(trees);
+    trees = new THREE.Group(); scene.add(trees);
+    b.trees.forEach((set, round) => {
+      const count = set.matrix.length / 16; if (!count) return; let geo;
+      if (round) {                                                            // a crown on a trunk
+        const crown = new THREE.IcosahedronGeometry(0.5, 1), trunk = new THREE.CylinderGeometry(0.018, 0.03, 0.42, 5, 1, true).toNonIndexed(), join = (k) => new THREE.BufferAttribute(new Float32Array([...crown.attributes[k].array, ...trunk.attributes[k].array]), 3);
+        crown.scale(0.58, 0.68, 0.58); crown.translate(0, 0.66, 0); crown.computeVertexNormals(); trunk.translate(0, 0.21, 0); geo = new THREE.BufferGeometry(); geo.setAttribute('position', join('position')); geo.setAttribute('normal', join('normal')); crown.dispose(); trunk.dispose();
+      } else { geo = new THREE.ConeGeometry(0.24, 1, 5, 1); geo.translate(0, 0.5, 0); }
+      geo.setAttribute('tint', new THREE.InstancedBufferAttribute(set.tint, 3)); const m = new THREE.InstancedMesh(geo, treeMat, 0); m.instanceMatrix = new THREE.InstancedBufferAttribute(set.matrix, 16); m.count = count; m.frustumCulled = false; trees.add(m);
+    });
     dirty = true; shownAll?.(); shownAll = null;
     return built ? new Promise((yes) => { shownAll = yes; }) : Promise.resolve();
   }
@@ -72,7 +79,7 @@ export function create3D(canvas) {
     if (id === 'overview') { Object.assign(view, { x: 0, y: -100, z: 100, az: 205, el: 38, d: 9000 }); dirty = true; return; }
     const r = L?.regions?.find((q) => q.id === id); if (!r) return;
     if (r.view) return stand(r.view.from, r.view.to);
-    const s = L.sites?.find((q) => q.id === REGION_MAIN_SITE[id]), m = r.landmark, dx = s.x - m.x, dy = s.y - m.y, d = Math.hypot(dx, dy) || 1, k = Math.max(1, 1100 / d);
+    const mid = (k) => r.polygon.reduce((t, p) => t + p[k], 0) / r.polygon.length, m = r.landmark ?? { x: mid(0), y: mid(1) }, s = L.sites?.find((q) => q.id === REGION_MAIN_SITE[id]) ?? L.sites?.find((q) => q.region === id) ?? { x: m.x, y: m.y - 1 }, dx = s.x - m.x, dy = s.y - m.y, d = Math.hypot(dx, dy) || 1, k = Math.max(1, 1100 / d);
     stand([m.x + dx * k, m.y + dy * k, 90], [m.x, m.y, 40]);
   }
   const keys = new Set(); let last = 0;
@@ -97,5 +104,5 @@ export function create3D(canvas) {
     if (shownAll && ground.children.every((m) => m.visible)) { shownAll(); shownAll = null; }
   }
   setHour(13); raf = requestAnimationFrame(frame);
-  return { setWorld, setHour, lookAt, stand, view, show(b) { shown = b; if (!b) keys.clear(); dirty = true; }, redraw() { dirty = true; }, dispose() { cancelAnimationFrame(raf); off.forEach((f) => f()); ground?.children.forEach((m) => m.geometry.dispose()); trees?.dispose(); U.map.value?.dispose(); gl.dispose(); } };
+  return { setWorld, setHour, lookAt, stand, view, show(b) { shown = b; if (!b) keys.clear(); dirty = true; }, redraw() { dirty = true; }, dispose() { cancelAnimationFrame(raf); off.forEach((f) => f()); ground?.children.forEach((m) => m.geometry.dispose()); trees?.children.forEach((m) => { m.geometry.dispose(); m.dispose(); }); U.map.value?.dispose(); gl.dispose(); } };
 }

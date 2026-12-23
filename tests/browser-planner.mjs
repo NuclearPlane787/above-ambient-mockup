@@ -24,16 +24,16 @@ try {
   const site = (id) => page.evaluate((id) => { const s = AA.D.layout.sites.find((q) => q.id === id); return [s.x, s.y]; }, id);
   const view = () => page.evaluate(() => ({ ...AA.map.view })), settle = () => page.waitForTimeout(350);
 
-  await step('opens with the full world and all nine checks', async () => {
-    await open(); const r = await page.evaluate(() => ({ step: AA.D.world.step, checks: AA.checks.checks.map((c) => c.id) }));
-    assert.equal(r.step, 4); assert.equal(await page.evaluate(() => AA.state.layoutId), await page.evaluate(() => AA.app.index.find((l) => l.chosen).id)); assert.deepEqual(r.checks, ['reach', 'order', 'flat', 'rail', 'sink', 'airfield', 'early', 'deposits', 'rivers']); await shot('1-open');
+  await step('opens with the full world and all fifteen checks, all passing', async () => {
+    await open(); const r = await page.evaluate(() => ({ step: AA.D.world.step, checks: AA.checks.checks.map((c) => c.id), ok: AA.checks.checks.filter((c) => !c.ok).map((c) => c.id) }));
+    assert.equal(r.step, 4); assert.equal(await page.evaluate(() => AA.state.layoutId), await page.evaluate(() => AA.app.index.find((l) => l.chosen).id)); assert.deepEqual(r.checks, ['reach', 'order', 'flat', 'rail', 'sink', 'airfield', 'early', 'deposits', 'rivers', 'places', 'empty', 'hub', 'choice', 'sinks', 'borders']); assert.deepEqual(r.ok, []); await shot('1-open');
   });
   await step('every layer switches, both ways, from the panel', async () => {
     for (const id of await page.evaluate(() => Object.keys(AA.state.layers))) {
       const was = await page.isChecked(`#layer-${id}`); await page.click(`#layer-${id}`); await page.waitForTimeout(60);
       assert.equal(await page.evaluate((id) => AA.state.layers[id], id), !was, id);
       if (id === 'wind') { await page.click('#wind-moving'); await page.waitForTimeout(200); await page.click('#wind-moving'); }
-      if (['wind', 'temperature', 'slope', 'geology'].includes(id)) await shot(`2-${id}`);
+      if (['wind', 'temperature', 'slope', 'geology', 'biomes', 'marks'].includes(id)) await shot(`2-${id}`);
       await page.click(`#layer-${id}`);
     }
   });
@@ -49,7 +49,7 @@ try {
     await page.focus('#map'); await page.keyboard.press('ArrowLeft'); assert.ok((await view()).cx < v2.cx);
     await page.keyboard.press('+'); await page.keyboard.press('-'); await page.keyboard.press('0'); assert.ok(Math.abs((await view()).s - v0.s) < 1e-9);
   });
-  await step('readout under the pointer', async () => { await page.mouse.move(...await at(...await site('refinery'))); const t = await page.textContent('#readout'); assert.match(t, /Height [−\d]+ m/); assert.match(t, /°C at/); });
+  await step('readout under the pointer', async () => { await page.mouse.move(...await at(...await site('refinery'))); const t = await page.textContent('#readout'); assert.match(t, /Height [−\d]+ m/); assert.match(t, /°C at/); assert.ok(await page.evaluate((t) => [...document.querySelectorAll('#legend span')].some((q) => t.includes(q.textContent)), t), 'the kind of country, as in the legend'); });
   await step('a check item pans to its place and marks it', async () => {
     await page.click('[data-check=flat] summary'); await page.click('[data-check=flat] .item >> nth=1'); await settle();
     const r = await page.evaluate(() => [AA.state.mark.x, AA.state.mark.y, AA.map.view.cx, AA.map.view.cy]); assert.ok(Math.abs(r[0] - r[2]) < 1 && Math.abs(r[1] - r[3]) < 1); await shot('4-check'); await page.click('#zoom-fit');
@@ -103,6 +103,20 @@ try {
       assert.equal(await count(), n + 1, kind); assert.ok(await page.locator('#item').count(), kind); await page.focus('#map'); await page.evaluate(() => { delete AA.app.editor.sel.v; }); await page.keyboard.press('Delete'); assert.equal(await count(), n, kind);
     }
   });
+  await step('a new feature can become every kind there is, each drawn at once, and one Undo goes back a kind', async () => {
+    await page.selectOption('#edit-kind', 'features'); const n = await page.evaluate(() => AA.D.layout.features.length); await page.click('#add'); await page.mouse.click(...await at(-300, -300)); await ready();
+    for (const kind of await page.locator('#item select[data-field=kind] option').evaluateAll((o) => o.map((q) => q.value))) {
+      await page.selectOption('#item select[data-field=kind]', kind); await page.waitForTimeout(120); await ready(); const r = await page.evaluate((n) => ({ kind: AA.D.layout.features[n].kind, sound: AA.D.world.h.every(Number.isFinite), said: document.getElementById('status').textContent }), n); assert.equal(r.kind, kind); assert.ok(r.sound, kind); assert.doesNotMatch(r.said, /could not|undefined|not a/i, kind);
+    }
+    await page.focus('#map'); await page.keyboard.press('Meta+z'); assert.equal(await page.evaluate((n) => AA.D.layout.features[n].kind, n), 'fin'); await page.evaluate(() => { delete AA.app.editor.sel.v; }); await page.keyboard.press('Delete'); assert.equal(await page.evaluate(() => AA.D.layout.features.length), n); await ready();
+  });
+  await step('a working copy of an older map, one that can\'t be read and one of a map that is gone: each says so', async () => {
+    const KEY = 'gamedump:above-ambient:autosave', put = (f) => page.evaluate(([k, f]) => { const s = JSON.parse(localStorage.getItem(k)), l = structuredClone(AA.D.layout); const v = (0, eval)(`(${f})`)({ base: 'f', name: null, layout: l, made: s.made }); addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(v))); }, [KEY, f.toString()]), notice = () => page.evaluate(() => document.getElementById('notice')?.textContent ?? ''), kept = await page.evaluate((k) => localStorage.getItem(k), KEY);
+    await put((v) => { delete v.made; return v; }); await open(); assert.match(await notice(), /older map, from before v0\.2\.0\. Back to shipped shows/); await page.click('#shipped'); await page.waitForFunction(() => !AA.state.edited); assert.equal(await notice(), '');
+    await put((v) => { v.base = 'a'; delete v.made; return v; }); await open(); assert.equal(await page.evaluate(() => { const s = document.getElementById('layout'); return s.options[s.selectedIndex].textContent; }), 'An older draft'); assert.equal(await page.locator('#shipped').count(), 0);
+    await put((v) => { v.layout.features.push({ id: 'x', kind: 'flow' }); return v; }); await open(); assert.match(await notice(), /could not be opened: "features" item \d+ \(x\) needs at least 2 "points"/); assert.equal(await page.evaluate(() => AA.state.edited), false); assert.ok(await page.evaluate(() => localStorage.getItem('gamedump:above-ambient:autosave-unread')));
+    await page.evaluate(([k, v]) => { localStorage.removeItem('gamedump:above-ambient:autosave-unread'); addEventListener('pagehide', () => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }, [KEY, kept]); await open();
+  });
   await step('a named save and the working copy survive a reload', async () => {
     const name = '<img src=x onerror=boom()> 1', text = await layoutText(); await page.fill('#save-name', name); await page.click('#save'); await ready(); await open();
     assert.equal(await layoutText(), text, 'working copy'); assert.equal(await page.locator('.save .item').first().textContent(), name); assert.equal(await page.locator('#left img').count(), 0);
@@ -113,7 +127,7 @@ try {
   await step('exports and import', async () => {
     const save = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); return readFileSync(await d.path()); };
     const l = await save('#export-layout'); assert.equal(JSON.parse(l).format, 1);
-    assert.equal(JSON.parse(await save('#export-world')).size_m, 8064); const h = await save('#export-height'); assert.deepEqual([h.readUInt32BE(16), h.readUInt32BE(20), h[24], h[25]], [2017, 2017, 16, 0]);
+    const w = JSON.parse(await save('#export-world')); assert.equal(w.size_m, 8064); assert.ok(!w.biomes.some((b) => b.layer) && w.climate.file === 'climate.png', 'names no file the planner does not write'); assert.equal((await save('#export-climate')).readUInt32BE(16), w.climate.samples); const h = await save('#export-height'); assert.deepEqual([h.readUInt32BE(16), h.readUInt32BE(20), h[24], h[25]], [2017, 2017, 16, 0]);
     const m = await save('#export-map'); assert.ok(m.readUInt32BE(16) >= 2600 && m.readUInt32BE(20) >= 2600);
     await page.setInputFiles('#import-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"format":1}') }); await page.waitForFunction(() => /start point/.test(document.getElementById('status').textContent));
     await page.setInputFiles('#import-file', { name: 'x.json', mimeType: 'application/json', buffer: l }); await page.waitForFunction(() => /Imported|coarse|full map/i.test(document.getElementById('status').textContent)); await ready();
@@ -122,6 +136,11 @@ try {
     const r = await page.evaluate(async () => { let last = performance.now(), longest = 0, go = true; const f = () => { const t = performance.now(); longest = Math.max(longest, t - last); last = t; if (go) requestAnimationFrame(f); }; requestAnimationFrame(f); const p = AA.view3d('overview'); await new Promise((q) => setTimeout(q, 150)); const note = document.getElementById('note').textContent; const on = await p; go = false; return { on, note, longest: Math.round(longest), ...AA.three.ms, after: document.getElementById('note').hidden }; });
     console.log(`   ${JSON.stringify(r)}`); assert.ok(r.on && r.after); assert.match(r.note, /Building the 3D view/); assert.ok(r.longest < 400, `${r.longest} ms`);
     for (const b of await page.locator('#presets button').all()) { await b.click(); await page.waitForTimeout(80); } await shot('7-3d'); await page.click('#tool-3d'); assert.equal(await page.isVisible('#view3d'), false);
+  });
+  await step('Walk: opens on the clicked place, sleeps when left, and opens again', async () => {
+    await page.click('#zoom-fit'); await page.mouse.click(...await at(-1300, -1000)); const spot = await page.evaluate(() => [AA.state.spot.x, AA.state.spot.y]); assert.ok(Math.hypot(spot[0] + 1300, spot[1] + 1000) < 150, `${spot}`); await page.click('#walk-here'); await page.waitForFunction(() => AA.walking.walk?.ctx.state.started !== false && AA.walking.walk?.ctx.state.x, null, { timeout: 90000 });
+    await page.waitForTimeout(1500); const p = await page.evaluate(() => { const s = AA.walking.walk.ctx.state; return [s.x, s.y, AA.walking.on]; }); assert.ok(p[2] && Math.hypot(p[0] - spot[0], p[1] - spot[1]) < 30, `${p} and ${spot}`); await shot('9-walk');
+    await page.evaluate(() => AA.walking.close()); assert.equal(await page.evaluate(() => AA.walking.on), false); await page.click('#walk-open'); await page.waitForFunction(() => AA.walking.on); await page.evaluate(() => AA.walking.close());
   });
   await step('no sideways scroll at either size', async () => { for (const [width, height] of [[1280, 800], [1680, 1050]]) { await page.setViewportSize({ width, height }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('aside')].every((a) => a.scrollWidth <= a.clientWidth)), `${width}`); } await shot('8-wide'); });
   await step('no console errors, no dialogs', async () => assert.deepEqual(errors, []));

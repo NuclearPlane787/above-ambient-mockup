@@ -1,7 +1,8 @@
 // The checks: is this world playable? Pure functions for Node, the page and its worker. Nothing here throws on a
 // half-drawn layout: what is missing is reported as a failure.
-import { LIMITS, MIN_M, MAX_M, SEA_LEVEL_M, SPEEDS_M_S, RESOURCES, REQUIRED_SITES, REGION_MAIN_SITE } from './constants.js';
+import { SIZE_M, LIMITS, MIN_M, MAX_M, SEA_LEVEL_M, SPEEDS_M_S, RESOURCES, REQUIRED_SITES, REGION_MAIN_SITE } from './constants.js';
 import { dist, inPolygon, polygonDistance, nearestOnLine, lineLength, resample, track, siteFrame, siteCorners, siteDistance } from './geometry.js';
+import { WORLD_CHECKS } from './checks-world.js';
 
 const WALK_CELL_M = 8, STATION_M = 4;
 const RAIL_AT_STEELWORKS_M = 260, JUNCTION_M = 15, ROPEWAY_AT_RAIL_M = 120, SITE_MARGIN_M = 200;
@@ -375,6 +376,7 @@ function checkOrder(layout) {
     const off = list(g.polygon).length > 2 ? polygonDistance(g.polygon, d.x, d.y) : Infinity;
     if (off > REGION_SLACK_M) items.push(bad(`${d.id}: ${at(d.x, d.y)} is ${off < Infinity ? `${m0(off)} outside` : 'in a region with no outline,'} ${g.name || g.id}, limit ${REGION_SLACK_M} m`, { x: d.x, y: d.y, value: off, limit: REGION_SLACK_M }));
   }
+  for (const s of list(layout.sites)) { const g = region(s.region), e = firstEra(g); if (g && has(s) && Number.isFinite(s.era) && e > s.era) items.push(bad(`${s.name || s.id} is an Era ${s.era} site, but its region, ${g.name || g.id}, opens in Era ${e}`, { x: s.x, y: s.y, value: e, limit: s.era })); }
   return items;
 }
 function checkFlat(layout, world) {
@@ -622,9 +624,14 @@ function noHeights(world) {
 
 const CHECKS = [['reach', 'Everything in walking reach', checkReach], ['order', 'Nothing needed before its region', checkOrder], ['flat', 'Sites are flat', checkFlat], ['rail', 'Rail to every later region', checkRail],
   ['sink', 'Cold sink by the power site', checkSink], ['airfield', 'Airfield distance and approaches', checkAirfield], ['early', 'Early Access is closed, with one pass', checkEarly], ['deposits', 'Deposits where they belong', checkDeposits], ['rivers', 'Rivers run downhill, land above the sea', (l, w) => [...checkRivers(l, w), ...checkLevels(l, w)]]];
-export function runChecks(layout, world) {
-  layout ??= {}; const ctx = {}, checks = [], broken = noHeights(world), now = () => (globalThis.performance ? performance.now() : 0);
-  for (const [id, title, run] of CHECKS) {
+// These nine ask whether the world can be played. The six in checks-world.js ask whether it is a good one, so they want a whole
+// map, not a piece of one. They borrow their walking from here, since they can't import the file that imports them.
+export const WALK_TOOLS = { walkField, pathTo, groundAt, canMove };
+const whole = (w) => !!w?.h && (w.n - 1) * w.step >= SIZE_M;
+// slow: false leaves out the one check that takes a second or two (no hub), as the planner's quick coarse pass does.
+export function runChecks(layout, world, { slow = (world?.step ?? 99) <= 4 } = {}) {
+  layout ??= {}; const ctx = { ...WALK_TOOLS, slow }, checks = [], broken = noHeights(world), now = () => (globalThis.performance ? performance.now() : 0);
+  for (const [id, title, run] of whole(world) ? [...CHECKS, ...WORLD_CHECKS] : CHECKS) {
     const t = now(); let items;
     try { items = run(layout, world, ctx); } catch (e) { items = [bad(`This check couldn't run on the layout as it is: ${e.message}`)]; }
     if (broken) items = [broken, ...items];

@@ -1,7 +1,7 @@
 // Everything heavy about the 3D view, with no three.js in it, so a worker can do it: the sunlit ground picture, the
 // mesh in tiles, and where the pines stand. build3D(layout, world) -> plain arrays for view3d.js to hand to the GPU.
 import { HALF_M, SIZE_M } from './constants.js';
-import { paint, groundSampler } from './colour.js';
+import { paint, groundSampler, TREES } from './colour.js';
 import { hash } from './gen/noise.js';
 
 export const SUN = [-0.62, -0.5, 0.5].map((v, _, a) => v / Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]));
@@ -59,18 +59,18 @@ function tile({ n, step, h, waterKind, waterLevel }, r0, c0) {
   const x = c0 * step - HALF_M, z = r0 * step - HALF_M, w = TILE * step;
   return { pos, idx, centre: [x + w / 2, (lo + hi) / 2, z + w / 2], radius: Math.sqrt(w * w / 2 + (hi - lo) * (hi - lo) / 4) };
 }
-// Pines where the ground sampler says trees stand: a matrix and a tint each.
+// Trees where the ground sampler says they stand, of the kind that country has: cones (0) and round crowns (1), a matrix and a tint each.
 function plant(L, W) {
-  const at = groundSampler(L), gap = 15, matrix = [], tint = [], clear = (L.sites || []).filter((s) => s.z != null);
+  const at = groundSampler(L), gap = 15, sets = [[[], []], [[], []]], clear = (L.sites || []).filter((s) => s.z != null);
   for (let gy = 0; gy < SIZE_M / gap; gy++) for (let gx = 0; gx < SIZE_M / gap; gx++) {
     const x = (gx + hash(gx, gy, 1)) * gap - HALF_M, y = HALF_M - (gy + hash(gx, gy, 2)) * gap, c = Math.round((x + HALF_M) / W.step), r = Math.round((HALF_M - y) / W.step);
     if (c < 1 || r < 1 || c >= W.n - 1 || r >= W.n - 1) continue; const i = r * W.n + c; if (W.waterKind[i] || W.ice[i]) continue;
     const ax = (W.h[i + 1] - W.h[i - 1]) / (2 * W.step), ay = (W.h[i - W.n] - W.h[i + W.n]) / (2 * W.step), o = at(x, y, W.h[i], Math.sqrt(ax * ax + ay * ay));
     if (o.trees * 0.95 < hash(gx, gy, 3) || clear.some((s) => Math.abs(x - s.x) < s.flat_m[0] / 2 + 15 && Math.abs(y - s.y) < s.flat_m[1] / 2 + 15)) continue;
-    const k = 9 + 9 * hash(gx, gy, 4), s = o.mean < -4 ? 0.35 : 0, g = o.mean > 0 ? 1.7 : 1;
-    matrix.push(k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, x, W.h[i] - 0.6, -y, 1); tint.push((0.035 + 0.3 * s) * g, (0.075 + 0.3 * s) * g, 0.05 + 0.34 * s);
+    const q = TREES[o.tree], k = q.h[0] + (q.h[1] - q.h[0]) * hash(gx, gy, 4), w = k * q.w, s = o.mean < -4 ? 0.35 : o.mean < -1.5 ? 0.12 : 0, v = 0.8 + 0.4 * hash(gx, gy, 5), [M, T] = sets[q.round ? 1 : 0];
+    M.push(w, 0, 0, 0, 0, k, 0, 0, 0, 0, w, 0, x, W.h[i] - 0.6, -y, 1); T.push(q.c[0] * v * (1 - s) + 0.32 * s, q.c[1] * v * (1 - s) + 0.34 * s, q.c[2] * v * (1 - s) + 0.38 * s);
   }
-  return { matrix: new Float32Array(matrix), tint: new Float32Array(tint) };
+  return sets.map(([m, t]) => ({ matrix: new Float32Array(m), tint: new Float32Array(t) }));
 }
 export function build3D(layout, world) {
   const { n, step, waterKind } = world, rgba = bakeSun(world, paint(layout, world, { shade: false }), SUN), tiles = []; dryWalls(world, rgba);
@@ -78,4 +78,4 @@ export function build3D(layout, world) {
   let wet = 0; for (let c = 0; c < n; c++) if (waterKind[(n - 1) * n + c] === 3) wet++;
   return { n, step, rgba: new Uint8Array(rgba.buffer), tiles, trees: plant(layout, world), openSea: wet > n * 0.8 };
 }
-export const buffersOf = (b) => [b.rgba.buffer, b.trees.matrix.buffer, b.trees.tint.buffer, ...b.tiles.flatMap((t) => [t.pos.buffer, t.idx.buffer])];
+export const buffersOf = (b) => [b.rgba.buffer, ...b.trees.flatMap((t) => [t.matrix.buffer, t.tint.buffer]), ...b.tiles.flatMap((t) => [t.pos.buffer, t.idx.buffer])];

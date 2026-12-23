@@ -8,6 +8,7 @@ import { viewshed } from '../src/sight.js';
 import { lineOfSight } from '../src/checks.js';
 import { sampleLine, stretches } from '../src/ui/profile.js';
 import { layoutText, parseLayout } from '../src/ui/saves.js';
+import { drawMap } from '../src/ui/draw.js';
 
 const layout = JSON.parse(readFileSync(new URL('../world/layouts/b.json', import.meta.url)));
 const X = (c) => c * CELL - 4032, Y = (r) => 4032 - r * CELL, empty = () => new Float32Array(NODES * NODES);
@@ -57,3 +58,17 @@ test('the cross-section: heights, length and stretches', () => {
   assert.ok(stretches(p.s, p.s.map((s) => 30 * Math.sin(s / 20)), 0.1).length <= 14); assert.deepEqual(stretches([0], [1]), []);
 });
 test('a layout file reads back the same, with number lists on one line', () => { const L = { ...layout, sculpt: { cell: 32, rows: { 118: [[4, -10, 20]] } }, note: 'a [1,\n 2] b' }, t = layoutText(L); assert.deepEqual(JSON.parse(t), L); assert.match(t, /\[4, -10, 20\]/); });
+// A canvas that only writes down which words were drawn where
+const canvas = (words) => { const pen = { font: '', letterSpacing: '0px' }; return new Proxy(pen, { get: (o, k) => k === 'measureText' ? (s) => ({ width: String(s).length * 0.62 * parseFloat(/([\d.]+)px/.exec(o.font)?.[1] ?? 11) }) : k === 'fillText' ? (t, x, y) => { words.push([t, x, y]); } : k in o ? o[k] : k.startsWith('create') ? () => ({ addColorStop() {} }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } }); };
+test('the map draws at every zoom, quickly, and a region you are in the middle of keeps its name', () => {
+  const was = [globalThis.document, globalThis.OffscreenCanvas], blank = () => ({ width: 0, height: 0, getContext: () => canvas([]) }); globalThis.document = { createElement: blank }; globalThis.OffscreenCanvas = class { constructor() { Object.assign(this, blank()); } };
+  try {
+    const L = JSON.parse(readFileSync(new URL('../world/layouts/f.json', import.meta.url))), W = generate(L, { step: 16 }), k = 2, w = 1400 * k, h = 900 * k, slow = [], lost = [];
+    for (const css of [0.108, 0.3, 0.6, 1, 1.5, 2.5, 4, 6]) for (const r of L.regions) {
+      const words = [], c = r.polygon.reduce((a, p) => [a[0] + p[0] / r.polygon.length, a[1] + p[1] / r.polygon.length], [0, 0]), t = performance.now();
+      drawMap(canvas(words), { cx: css < 0.2 ? 0 : c[0], cy: css < 0.2 ? 0 : c[1], s: css * k, w, h, k }, { layout: L, world: W, img: null, contours: null }, { layers: { labels: true, regions: true }, hour: 9, era: 8, moving: false, now: 0 });
+      if (performance.now() - t > 400) slow.push(`${r.id} at ${css}: ${(performance.now() - t).toFixed(0)} ms`); const at = words.find(([s]) => s === r.name.toUpperCase()); if (!at || at[1] < 0 || at[1] > w || at[2] < 0 || at[2] > h) lost.push(`${r.id} at ${css} pixels a metre`);
+    }
+    assert.deepEqual(slow, []); assert.deepEqual(lost, []);
+  } finally { [globalThis.document, globalThis.OffscreenCanvas] = was; if (!was[0]) delete globalThis.document; if (!was[1]) delete globalThis.OffscreenCanvas; }
+});

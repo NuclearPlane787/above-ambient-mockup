@@ -75,9 +75,14 @@ for w in world['water']:
     under = sum(ground(x, y) < w['surface_m'] for x, y in spots)
     # islands and stacks may stand out of the water
     check(under > 0.9 * len(spots) > 0, f"{w['kind']} {w['id']}: bed below its surface at {under} of {len(spots)} points, deepest {w['surface_m'] - min(ground(x, y) for x, y in spots):.1f} m")
-if any(w['kind'] == 'sea' for w in world['water']):
-    wet = {side: sum(z < 0 for z in line) / 2017 for side, line in {'north': [metres(c, 0) for c in range(2017)], 'south': [metres(c, 2016) for c in range(2017)]}.items()}
-    check(wet['south'] > 0.5 and wet['north'] == 0, f"below sea level: {wet['south']:.0%} of the last row (south), {wet['north']:.0%} of the first (north)")
+seas = [w['polygon'] for w in world['water'] if w['kind'] == 'sea']
+if seas:                                                  # along every edge the ground lies below the sea where world.json draws sea, and only there
+    edges = {'north': lambda i: (i, 0), 'east': lambda i: (2016, i), 'south': lambda i: (i, 2016), 'west': lambda i: (0, i)}
+    drawn, agree = {}, {}
+    for side, at in edges.items():
+        spots = [at(i) for i in range(0, 2017, 8)]; sea = [any(inside(p, max(-4031, min(4031, c * 4 - 4032)), max(-4031, min(4031, 4032 - r * 4))) for p in seas) for c, r in spots]
+        drawn[side] = sum(sea) / len(sea); agree[side] = sum((metres(c, r) < 0) == s for (c, r), s in zip(spots, sea)) / len(sea)
+    check(min(agree.values()) > 0.95, 'sea along the edges, drawn and by height: ' + ', '.join(f'{s} {drawn[s]:.0%} ({agree[s]:.0%} agree)' for s in edges))
 
 if len(sys.argv) > 2:
     points = json.load(open(sys.argv[2], encoding='utf-8'))['points']

@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { get, set, remove, saveKey, saveNamed, listNamed, parseLayout } from '../src/ui/saves.js';
+import { get, set, remove, saveKey, saveNamed, listNamed, parseLayout, reshape, FEATURES } from '../src/ui/saves.js';
+import { KINDS } from '../src/ui/editor.js';
+import { generate } from '../src/gen/generate.js';
+import { heatSinks } from '../src/checks-world.js';
 
 class Storage {                                          // Object.keys(localStorage) lists the keys, as in a browser
   getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; }
@@ -40,6 +43,17 @@ test('import: good layouts pass, broken ones say why', () => {
     [{ ...layout, areas: [{ id: 'a', polygon: tri, soft: 'wide' }] }, /"soft" that is not a number/], [{ ...layout, erosion: { k: 'x' } }, /erosion/], [{ ...layout, ridges: [null] }, /list of items/]])
     assert.throws(() => parseLayout(typeof bad === 'string' ? bad : JSON.stringify(bad)), why);
   assert.doesNotThrow(() => parseLayout(JSON.stringify({ ...layout, cliffs: [{ id: 'c', follow: 'lake', points: [[0, 0, 9], [9, 9, 9]] }] })));
-  for (const id of ['a', 'b', 'c']) assert.doesNotThrow(() => parseLayout(readFileSync(new URL(`../world/layouts/${id}.json`, import.meta.url), 'utf8')), id);
+  for (const id of ['b', 'd', 'e', 'f']) assert.doesNotThrow(() => parseLayout(readFileSync(new URL(`../world/layouts/${id}.json`, import.meta.url), 'utf8')), id);
   assert.ok(shipped.valleys.some((v) => v.along) && shipped.cliffs.some((c) => c.follow), 'b has a valley along a railway and a cliff that follows a shore');
+});
+test('any kind chosen for a new feature draws at once, can be read again, and can be changed to any other', () => {
+  const f = JSON.parse(readFileSync(new URL('../world/layouts/f.json', import.meta.url), 'utf8')), x = -1000, y = -600, bare = generate(f, { step: 32 }).h;
+  for (const kind of FEATURES) {
+    const o = reshape({ id: 'feature_1', x, y, ...KINDS.features.make() }, kind, 60), l = { ...f, features: [...f.features, o] }, w = generate(l, { step: 32 }); assert.ok(w.h.every(Number.isFinite), kind); assert.ok(w.h.some((v, i) => Math.abs(v - bare[i]) > 2), `${kind} shows`); assert.doesNotThrow(() => parseLayout(JSON.stringify(l)), kind);
+    for (const next of FEATURES) { const q = reshape(structuredClone(o), next, 60); assert.equal(q.kind, next); assert.doesNotThrow(() => parseLayout(JSON.stringify({ ...f, features: [q] })), `${kind} to ${next}`); assert.ok(q.points ? Math.hypot(q.points[0][0] - x, q.points[0][1] - y) < 200 : q.x !== undefined && Math.hypot(q.x - x, q.y - y) < 200, `${kind} to ${next} stays where it was`); }
+  }
+});
+test('a new river brings a flow, so the Sinks check can work it out', () => {
+  const f = JSON.parse(readFileSync(new URL('../world/layouts/f.json', import.meta.url), 'utf8')); f.rivers.push({ id: 'river_1', ...KINDS.rivers.make(), points: [[-1200, -500, 60], [-900, -900, 40]] });
+  const k = heatSinks(f, generate(f, { step: 32 })).find((q) => q.id === 'river_1'); assert.ok(k.mw > 0, k.why);
 });

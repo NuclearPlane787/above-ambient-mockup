@@ -1,13 +1,14 @@
 // Editing the layout's shapes: hit tests, handles, drags, adding, deleting, and undo by snapshots.
 import { inPolygon, nearestOnLine } from '../geometry.js';
 import { RESOURCES } from '../constants.js';
+import { MARKS } from '../marks.js';
 import { X, Y, trace, words } from './draw.js';
 
 // A new item's fields by kind. shape: line = points, area = polygon, spot = x and y.
 export const KINDS = {
   regions: { shape: 'area', colour: '#e7edf0', make: () => ({ name: 'New region', eras: [4], biome: '', climate: { mean_c: 0, swing_c: 6, wind_from_deg: 270, wind_m_s: 4 }, why: '', landmark: { name: 'New landmark', x: 0, y: 0, what: '', top_m: 0 } }) },
   ridges: { shape: 'line', cols: ['x', 'y', 'z'], colour: '#ff9d5c', make: () => ({ jag: 20, wander: 20 }), z: 150 },
-  rivers: { shape: 'line', cols: ['x', 'y', 'surface z'], colour: '#5cc4ff', make: () => ({ name: 'New river', width: 12, depth: 2, floor: 60, wander: 10 }), z: 0, falls: 4 },
+  rivers: { shape: 'line', cols: ['x', 'y', 'surface z'], colour: '#5cc4ff', make: () => ({ name: 'New river', width: 12, depth: 2, floor: 60, wander: 10, flow_m3_s: 1 }), z: 0, falls: 4 },
   valleys: { shape: 'line', cols: ['x', 'y', 'z'], colour: '#9be08a', make: () => ({ floor: 80 }), z: 0 },
   cliffs: { shape: 'line', cols: ['x', 'y', 'z top', 'z foot'], colour: '#ff6f7d', make: () => ({}), z: 60 },
   lakes: { shape: 'area', colour: '#5c9dff', make: (z) => ({ name: 'New lake', surface: Math.round(z), depth: 12, frozen: false, wander: 10 }) },
@@ -19,11 +20,14 @@ export const KINDS = {
   deposits: { shape: 'spot', colour: '#ffffff', make: () => ({ resource: 'timber', radius_m: 40, depth_m: 5, grade: 0.6, kind: 'rich', region: '' }) },
   sites: { shape: 'spot', colour: '#ffffff', make: (z) => ({ name: 'New site', era: 1, z: Math.round(z), flat_m: [100, 100], heading_deg: 90, region: '' }) },
   routes: { shape: 'line', cols: ['x', 'y'], colour: '#ffd9b0', make: () => ({ name: 'New route', kind: 'rail', era: 4, serves: '', radius: 200 }) },
+  clearings: { shape: 'area', colour: '#d9e8b0', make: () => ({}) },
+  places: { shape: 'spot', colour: '#e7edf0', make: () => ({ name: 'New place' }) },
+  marks: { shape: 'spot', colour: '#f6d9a8', make: () => ({ kind: 'cairn', yaw_deg: 0, size_m: 3 }) },
   later_starts: { shape: 'spot', colour: '#ffcf5c', make: () => ({ name: 'New start', why: '' }) },
 };
 const SINGLE = { start: '#ffcf5c', early_access: '#e39a52' };   // one of each: can be moved, not added or deleted
 export const itemOf = (L, sel) => !sel ? null : sel.kind in SINGLE ? L[sel.kind] : L[sel.kind]?.[sel.i] ?? null;
-export const itemName = (kind, o, i) => kind === 'deposits' ? RESOURCES[o.resource]?.name ?? o.resource ?? 'Deposit' : o.name || o.id || `${words(kind)} ${i + 1}`;
+export const itemName = (kind, o, i) => kind === 'deposits' ? RESOURCES[o.resource]?.name ?? o.resource ?? 'Deposit' : kind === 'marks' ? `${o.name || MARKS[o.kind]?.name || o.kind} (${o.id})` : o.name || o.id || `${words(kind)} ${i + 1}`;
 // The point lists of an item: a glacier has both an outline and a flow line.
 const parts = (o) => [o.polygon && { key: 'polygon', pts: o.polygon, closed: true }, o.points && { key: 'points', pts: o.points, closed: false }].filter(Boolean);
 const clamp = (v) => Math.round(Math.max(-4032, Math.min(4032, v)));
@@ -31,7 +35,7 @@ const clamp = (v) => Math.round(Math.max(-4032, Math.min(4032, v)));
 export function createEditor({ layout, snapshot, view, height, changed, selected }) {
   const ed = { sel: null, kind: 'all', adding: null, undo: [], redo: [] };
   let drag = null;
-  const R = () => 9 * view().k, visible = (kind) => ed.kind === 'all' ? !['areas', 'geology'].includes(kind) || ed.sel?.kind === kind : ed.kind === kind;
+  const R = () => 9 * view().k, visible = (kind) => ed.kind === 'all' ? !['areas', 'geology', 'clearings', 'marks'].includes(kind) || ed.sel?.kind === kind : ed.kind === kind;
   const all = () => [...Object.keys(KINDS).filter(visible).flatMap((kind) => (layout()[kind] ?? []).map((o, i) => ({ kind, i, o }))),
     ...(ed.kind === 'all' ? Object.keys(SINGLE).filter((k) => layout()[k]).map((kind) => ({ kind, i: 0, o: layout()[kind] })) : [])];
   // Before a change: remember the layout as it was, with where it came from (snapshot() is main.js's). The same tag twice in a row (typing in one field) is one step.
