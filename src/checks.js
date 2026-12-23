@@ -624,7 +624,7 @@ function noHeights(world) {
 
 const CHECKS = [['reach', 'Everything in walking reach', checkReach], ['order', 'Nothing needed before its region', checkOrder], ['flat', 'Sites are flat', checkFlat], ['rail', 'Rail to every later region', checkRail],
   ['sink', 'Cold sink by the power site', checkSink], ['airfield', 'Airfield distance and approaches', checkAirfield], ['early', 'Early Access is closed, with one pass', checkEarly], ['deposits', 'Deposits where they belong', checkDeposits], ['rivers', 'Rivers run downhill, land above the sea', (l, w) => [...checkRivers(l, w), ...checkLevels(l, w)]]];
-// These nine ask whether the world can be played. The six in checks-world.js ask whether it is a good one, so they want a whole
+// These nine ask whether the world can be played. The seven in checks-world.js ask whether it is a good one, so they want a whole
 // map, not a piece of one. They borrow their walking from here, since they can't import the file that imports them.
 export const WALK_TOOLS = { walkField, pathTo, groundAt, canMove };
 const whole = (w) => !!w?.h && (w.n - 1) * w.step >= SIZE_M;

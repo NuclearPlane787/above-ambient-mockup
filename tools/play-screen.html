@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Play's screen (development page)</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../src/walk/walk.css"><link rel="stylesheet" href="../src/play/play.css">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:linear-gradient(#b9c3ca 0 38%,#8f999d 38% 41%,#e4e8ea 41% 63%,#7d8078)}body.dark{background:linear-gradient(#0d1420 0 40%,#1b232b 40% 60%,#2b3034)}#host{position:absolute;inset:0;overflow:hidden;pointer-events:none}</style>
+<div id="host"><div class="aaw"><div class="toast" hidden>Click to look around again. Escape: back to the planner.</div><div class="low left"><div class="readout"><b>21:40</b><span class="temp">−14.2 °C</span><span>Valley floor</span></div></div><div class="low mid"><div class="prompt" hidden>E: ride the ropeway to the pass</div></div></div></div>
+<script type="module">
+// Play's screen without three.js, over a grey picture, with a game made by hand (tests/play-screen-game.mjs):
+// tools/play-screen.html?s=first|build|closed|hole|machine|board|orders|store|visor|keys   and: &dark night behind it, &walk the walk's prompt and toast as well, &fast=1 fast-forward
+import { createScreen } from '../src/play/screen.js'; import { makeGame, begin, STATES } from '../tests/play-screen-game.mjs';
+const q = new URLSearchParams(location.search), s = STATES.includes(q.get('s')) ? q.get('s') : 'first', game = makeGame(s), host = document.getElementById('host');
+if (q.has('dark')) document.body.className = 'dark'; if (q.has('walk')) for (const e of host.querySelectorAll('.toast, .prompt')) e.hidden = false; if (q.has('fast')) game.G.rate = 8;
+const screen_ = createScreen(host, game); begin(screen_, game, s);
+// the keys that are play.js's own
+const own = { KeyV: () => { game.visor = !game.visor; }, KeyF: () => { game.G.rate = game.G.rate > 1 ? 1 : 8; }, KeyR: () => game.tool.turn(), KeyC: () => game.tool.nextMat(), KeyX: () => game.tool.take(), KeyZ: () => screen_.say(game.build.undo()), Equal: () => game.tool.lift(1), Minus: () => game.tool.lift(-1), Enter: () => screen_.say(game.tool.click().said), KeyE: () => game.look && game.sim.use(game.look), ArrowLeft: () => { game.state.yaw -= 15; }, ArrowRight: () => { game.state.yaw += 15; } };
+addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat && !/^Arrow/.test(e.code)) return; if (!screen_.key(e.code)) own[e.code]?.(); });
+let last = performance.now(); requestAnimationFrame(function loop(now) { screen_.update(Math.min(0.1, (now - last) / 1000)); last = now; requestAnimationFrame(loop); });
+window.game = game; window.screen_ = screen_; document.title = 'ready';
+</script></html>

@@ -1,4 +1,4 @@
-// node --test tests/checks-world.test.mjs: the six world checks (src/checks-world.js), each passing and failing for its own
+// node --test tests/checks-world.test.mjs: the world checks (src/checks-world.js; the seventh, Pinpoint, in formations-planner.test.mjs), each passing and failing for its own
 // reason on small made-up worlds, then on layout F, with their times. HUB_FULL=d,e,f also holds the hub check's quick walks
 // against whole walks on the 8 m grid on those layouts, at full size with 150 spots (about half a minute for each).
 import test from 'node:test';
@@ -21,7 +21,7 @@ function world(size, step, height, water = () => null, geometry = {}, icy = () =
 }
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], inRect = (x, y, x0, y0, x1, y1) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-// One check alone: runChecks gives the six to whole maps only.
+// One check alone: runChecks gives these to whole maps only.
 const run = (id, layout, w, more) => WORLD_CHECKS.find((c) => c[0] === id)[2](layout, w, { ...WALK_TOOLS, slow: true, ...more });
 const bad = (items) => items.filter((i) => !i.ok), texts = (items) => items.map((i) => i.text).join('\n');
 
@@ -136,11 +136,11 @@ test('borders: which regions are neighbours, and where their line starts', () =>
   const items = run('borders', wide, flat); assert.match(texts(bad(items)), /^West to East: at most \d+\.\d °C/);
 });
 
-test('runChecks: fifteen checks on a whole map, nine on a small piece of one; a half-drawn layout fails without throwing', () => {
+test('runChecks: sixteen checks on a whole map, nine on a small piece of one; a half-drawn layout fails without throwing', () => {
   const junk = { start: { x: 0, y: 0 }, sites: [{}, { id: 'runway' }, { id: 'power', x: 0, y: 0 }], deposits: [{}, { resource: 'coal' }, { resource: 'gold', x: 1, y: 1 }], regions: [{}, { polygon: [] }, { id: 'q', polygon: rect(-9, -9, 9, 9) }], rivers: [{}, { id: 'r', points: [[0, 0, 5], [900, 0, 2]] }], lakes: [{}], sea: [{}], glaciers: [{ polygon: rect(-9, -9, 9, 9), points: [[0, 0, 9]] }], cliffs: [{}] };
-  const ids = WORLD_CHECKS.map((c) => c[0]); assert.deepEqual(ids, ['places', 'empty', 'hub', 'choice', 'sinks', 'borders']);
+  const ids = WORLD_CHECKS.map((c) => c[0]); assert.deepEqual(ids, ['places', 'empty', 'hub', 'choice', 'sinks', 'borders', 'pinpoint']);
   for (const L of [null, {}, { start: {} }, junk]) for (const step of [32, 64]) {
-    const r = runChecks(L, world(8064, step, () => 0), { slow: true }); assert.equal(r.checks.length, 15); assert.deepEqual(r.checks.slice(9).map((c) => c.id), ids);
+    const r = runChecks(L, world(8064, step, () => 0), { slow: true }); assert.equal(r.checks.length, 16); assert.deepEqual(r.checks.slice(9).map((c) => c.id), ids);
     for (const c of r.checks.slice(9)) { assert.ok(c.items.length); assert.doesNotMatch(texts(c.items), /couldn't run|NaN|undefined/, c.id); if (L !== junk || c.id !== 'hub') assert.equal(c.ok, false, c.id); }   // the junk has a start on an open plain: no hub there
   }
   assert.equal(runChecks({}, world(1024, 16, () => 0)).checks.length, 9);
@@ -163,12 +163,12 @@ function slowTraffic(L, w, seed, many) {
   });
   return { walks, share: Math.max(...hits.map((h) => Math.max(...h.values()))) / walks };
 }
-test('layout F: all six run, say where, and how long they took', { skip: !F }, (t) => {
-  const w = generate(F, { step: 8 }), r = runChecks(F, w, { slow: true }), six = r.checks.slice(9); assert.equal(six.length, 6);
-  t.diagnostic(`F at 8 m: ${six.map((c) => `${c.id} ${c.ok ? 'passes' : 'FAILS'} in ${Math.round(c.ms)} ms`).join(', ')}`);
-  for (const c of six) for (const i of c.items) { assert.doesNotMatch(i.text, /couldn't run|NaN|undefined|Infinity/); assert.ok(Number.isFinite(i.x) || i.line?.length > 1, `no place in: ${i.text}`); }
-  for (const i of six[2].items) assert.ok(i.value > 0.1 && i.value < 0.6, i.text);
-  assert.equal(heatSinks(F, w).length, ['lakes', 'rivers', 'glaciers', 'sea'].reduce((s, k) => s + (F[k]?.length ?? 0), 0)); assert.ok(six[2].ms < 8000, `the hub check took ${six[2].ms} ms`);
+test('layout F: all seven run, say where, and how long they took', { skip: !F }, (t) => {
+  const w = generate(F, { step: 8 }), r = runChecks(F, w, { slow: true }), seven = r.checks.slice(9); assert.equal(seven.length, 7);
+  t.diagnostic(`F at 8 m: ${seven.map((c) => `${c.id} ${c.ok ? 'passes' : 'FAILS'} in ${Math.round(c.ms)} ms`).join(', ')}`);
+  for (const c of seven) for (const i of c.items) { assert.doesNotMatch(i.text, /couldn't run|NaN|undefined|Infinity/); assert.ok(Number.isFinite(i.x) || i.line?.length > 1, `no place in: ${i.text}`); }
+  for (const i of seven[2].items) assert.ok(i.value > 0.1 && i.value < 0.6, i.text);
+  assert.equal(heatSinks(F, w).length, ['lakes', 'rivers', 'glaciers', 'sea'].reduce((s, k) => s + (F[k]?.length ?? 0), 0)); assert.ok(seven[2].ms < 8000, `the hub check took ${seven[2].ms} ms`);
   const slow = slowTraffic(F, w, 2026, 30), quick = hubTraffic(F, w, WALK_TOOLS, 2026, 30).top[0].share; t.diagnostic(`hub with 30 spots: ${(quick * 100).toFixed(1)}% the quick way, ${(slow.share * 100).toFixed(1)}% walked on the 8 m grid (${slow.walks} walks)`); near(quick, slow.share, 0.02);
 });
 test('the quick hub measure against whole walks on the 8 m grid, 150 spots', { skip: !process.env.HUB_FULL }, (t) => {

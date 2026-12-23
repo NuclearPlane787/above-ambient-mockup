@@ -26,7 +26,7 @@ try {
 
   await open();
   await step('the walk opens from the planner with all its parts, and shows the keys', async () => {
-    assert.deepEqual(await W((w) => Object.keys(w.ctx.parts)), ['sky', 'ground', 'water', 'plants', 'clutter', 'marks', 'blocks', 'shadow', 'rides', 'weather', 'sound', 'hud']); assert.equal(await S('panel'), 'keys'); assert.equal(await p.isVisible('#walk-note'), false, 'the loading note is gone'); assert.equal(await p.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight * 0.9)?.tagName), 'CANVAS', 'nothing lies over the picture'); await shot('1-keys'); await key('w'); assert.equal(await S('panel'), null);
+    assert.deepEqual(await W((w) => Object.keys(w.ctx.parts)), ['sky', 'ground', 'water', 'plants', 'clutter', 'marks', 'formations', 'blocks', 'shadow', 'rides', 'weather', 'sound', 'hud']); assert.equal(await S('panel'), 'keys'); assert.equal(await p.isVisible('#walk-note'), false, 'the loading note is gone'); assert.equal(await p.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight * 0.9)?.tagName), 'CANVAS', 'nothing lies over the picture'); await shot('1-keys'); await key('w'); assert.equal(await S('panel'), null);
   });
   await step('W, A, S, D and the arrows go their own way at 4.5 m/s', async () => {
     await W((w) => w.teleport(-2200, -520, 90, 0)); await nap(500);                                                        // open grass

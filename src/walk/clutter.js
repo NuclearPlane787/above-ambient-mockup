@@ -11,8 +11,9 @@ import { hash, noise2 } from '../gen/noise.js';
 import { regionWeights } from '../climate.js';
 import { markGap } from '../marks.js';
 import { createScatter, STEM, TREE_CELL_M, TREE_KINDS } from './scatter.js';
-import { LIGHT_GLSL } from './light.js';
+import { LIGHT_GLSL, BUILT_GLSL } from './light.js';
 import { stonesOf } from './rocks.js';
+import { rockGap } from '../formations/solids.js';
 
 export const CELL_M = 48, FADE_M = [300, 400], NEAR_M = [88, 112], VARIANTS = 5, WAY_M = 2.5;      // NEAR_M: closer than this a thing has all its triangles; WAY_M: room left between two things, and between a thing and a trunk
 export const reachOf = (h) => clamp(100 + h * 100, 150, FADE_M[1]);                                  // how far off a thing of this height is drawn: the small ones go first
@@ -383,7 +384,7 @@ export function trailGap(trails, most = 64) {
 
 // land: src/walk/land.js. scatter: src/walk/scatter.js, for the trees, stones, rails, sites and buildings to keep clear of
 export function createClutter(land, scatter = createScatter(land)) {
-  const { L, W, cover } = land, { n, step } = W, winds = new Map((L.regions ?? []).map((r) => [r.id, (r.climate?.wind_from_deg ?? 240) + 180])), markOff = markGap(L.marks), trail = trailGap(L.trails), home = (L.sites ?? []).find((s) => s.id === 'station') ?? L.start ?? null, rock = [0, 0, 0], T0 = {}, tan30 = KEEP.slope;
+  const { L, W, cover } = land, { n, step } = W, winds = new Map((L.regions ?? []).map((r) => [r.id, (r.climate?.wind_from_deg ?? 240) + 180])), markOff = markGap(L.marks), rockOff = scatter.rockOff ?? rockGap(land), trail = trailGap(L.trails), home = (L.sites ?? []).find((s) => s.id === 'station') ?? L.start ?? null, rock = [0, 0, 0], T0 = {}, tan30 = KEEP.slope;
   const sample = (x, y) => clamp(Math.round((HALF_M - y) / step), 0, n - 1) * n + clamp(Math.round((x + HALF_M) / step), 0, n - 1), iceNear = (x, y) => { if (!W.ice) return false; for (const d of [0, 45, 100, 160]) for (let i = 0; i < (d ? 8 : 1); i++) if (W.ice[sample(x + Math.cos(i * 0.785) * d, y + Math.sin(i * 0.785) * d)]) return true; return false; };
   // Which country's things, from the regions' shares here (blurred at their borders, like the ground) and the kind of ground
   function country(x, y, k, luck) {
@@ -404,7 +405,7 @@ export function createClutter(land, scatter = createScatter(land)) {
   function free(o, wade) {
     const T = SHAPES[o.kind], steep = Math.min(tan30, T.flat ?? 1), c = Math.cos(o.yaw * RAD), s = Math.sin(o.yaw * RAD), w = o.hz, half = Math.max(0, o.hx - w), m = Math.max(1, Math.ceil(half / 1.5)); if (Math.abs(o.x) > HALF_M - 24 || Math.abs(o.y) > HALF_M - 24) return false; if (home && Math.hypot(o.x - home.x, o.y - home.y) < KEEP.hut + o.hx) return false;
     for (let i = half < 0.4 ? 0 : -m; i <= (half < 0.4 ? 0 : m); i++) {
-      const d = i / m * half, x = o.x + d * c, y = o.y - d * s; if (land.slope(x, y).tan > steep || scatter.siteGap(x, y) < KEEP.site + w || scatter.rail(x, y) < KEEP.rail + w || markOff(x, y) < KEEP.mark + w || trail(x, y) < KEEP.trail + w || scatter.standing(x, y) < KEEP.built + w) return false;
+      const d = i / m * half, x = o.x + d * c, y = o.y - d * s; if (land.slope(x, y).tan > steep || scatter.siteGap(x, y) < KEEP.site + w || scatter.rail(x, y) < KEEP.rail + w || markOff(x, y) < KEEP.mark + w || rockOff(x, y) < KEEP.mark + w || trail(x, y) < KEEP.trail + w || scatter.standing(x, y) < KEEP.built + w) return false;
       const q = land.water(x, y); if (q ? !wade || q.frozen || q.depth > Math.min(0.5, o.h * 0.3) : !wade && scatter.river(x, y) < KEEP.river + w) return false;  if (W.ice?.[sample(x, y)] && !T.ice) return false;
     }
     const wet = (u, v) => { const e = land.water(o.x + u * c - v * s, o.y - u * s - v * c); return e && (!wade || e.frozen || e.depth > 0.75); }, a = o.hx + 0.3, b = o.hz + 0.3, q = Math.ceil(a / 0.8), p = Math.ceil(b / 0.8); for (let i = -q; i <= q; i++) if (wet(i / q * a, b) || wet(i / q * a, -b)) return false; for (let i = -p; i <= p; i++) if (wet(a, i / p * b) || wet(-a, i / p * b)) return false;   // no side of it in the water
@@ -483,10 +484,10 @@ export function joined(...from) {
 }
 
 // ---- Drawing: one mesh for all of them, one for the dark close round their feet ----
-const VERTEX = `attribute vec4 aAt, aN, aC, aM, aT; uniform float uTall; uniform sampler2D uLie; varying vec3 vWp, vN, vC, vP; varying vec4 vX; varying vec2 vT; flat varying float vLook, vMoss, vTop, vSky;   // aAt: the thing's foot and height; aM: look, snow, moss; aT: along and across the grain, metres above the ground
+const VERTEX = `${BUILT_GLSL}attribute vec4 aAt, aN, aC, aM, aT; uniform float uTall; uniform sampler2D uLie; varying vec3 vWp, vN, vC, vP; varying vec4 vX; varying vec2 vT; flat varying float vLook, vMoss, vTop, vSky;   // aAt: the thing's foot and height; aM: look, snow, moss; aT: along and across the grain, metres above the ground
 void main() {
   float d = distance(aAt.xyz, cameraPosition), reach = clamp(100.0 + aAt.w * 100.0, 150.0, ${FADE_M[1].toFixed(1)}), k = 1.0 - smoothstep(0.75 * reach, reach, d);   // far away it sinks into the ground, the small ones first (reachOf)
-  if (k <= 0.0 || aAt.w * k * projectionMatrix[1][1] * uTall * 0.5 / d < ${LEAST_PX.toFixed(1)}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (k <= 0.0 || aaBuilt(aAt.xyz) || aAt.w * k * projectionMatrix[1][1] * uTall * 0.5 / d < ${LEAST_PX.toFixed(1)}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float up = aT.z * 0.01; vWp = position; vWp.y -= (1.0 - k) * (max(up, 0.0) + 0.3); vSky = 0.46 + 0.37 * max(textureLod(uLie, (aAt.xz + 4040.0) / 8080.0, 0.0).g - 0.46, 0.0);   /* how much sky the place itself sees, by the ground's own sum: below a cliff a stone must not shine */ vWp.xz = mix(aAt.xz, vWp.xz, 0.7 + 0.3 * k);
   vP = position - aAt.xyz + fract(aAt.xzx * vec3(0.0137, 0.0171, 0.0093)) * 60.0; vN = aN.xyz * 2.0 - 1.0; vC = aC.rgb * aC.rgb; vX = vec4(aN.w, aM.y, up, k); vT = aT.xy * 0.01; vLook = aC.a * 255.0; vMoss = aM.z; vTop = aAt.y + aAt.w;
   vec4 v = viewMatrix * vec4(vWp, 1.0); v.xyz *= 1.0 - 0.004 * smoothstep(60.0, 900.0, -v.z); gl_Position = projectionMatrix * v;   // far away it wins against coarser ground
@@ -578,7 +579,7 @@ void main() {
   if (gloss > 0.0) { vec3 r = reflect(eye, n); r.y = abs(r.y) + 0.02; float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(-eye, n), 0.0, 1.0), 5.0); c = mix(c, aaSky(normalize(r)), f * gloss * (0.3 + 0.7 * open)); c += uSunCol * sun * pow(max(dot(normalize(r), uSunDir), 0.0), 90.0) * gloss * 0.7 * step(0.0, dot(n, uSunDir)); }
   gl_FragColor = aaOut(aaHaze(c, vWp));
 }`;
-const DARK_V = `attribute float aD; varying vec3 vWp; varying float vD; void main() { float d = distance(position, cameraPosition); vD = aD * (1.0 - smoothstep(${(NEAR_M[0] * 0.6).toFixed(1)}, ${(NEAR_M[0] - 2).toFixed(1)}, d)); vec3 p = position + normalize(cameraPosition - position) * min(0.04 + 0.014 * d, 0.3 * d); vWp = p; if (d > ${NEAR_M[0].toFixed(1)}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 v = viewMatrix * vec4(p, 1.0); v.xyz *= 1.0 - 0.004 * smoothstep(60.0, 900.0, -v.z); gl_Position = projectionMatrix * v; }`;
+const DARK_V = `${BUILT_GLSL}attribute float aD; varying vec3 vWp; varying float vD; void main() { float d = distance(position, cameraPosition); vD = aD * (1.0 - smoothstep(${(NEAR_M[0] * 0.6).toFixed(1)}, ${(NEAR_M[0] - 2).toFixed(1)}, d)); vec3 p = position + normalize(cameraPosition - position) * min(0.04 + 0.014 * d, 0.3 * d); vWp = p; if (d > ${NEAR_M[0].toFixed(1)} || aaBuilt(position)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 v = viewMatrix * vec4(p, 1.0); v.xyz *= 1.0 - 0.004 * smoothstep(60.0, 900.0, -v.z); gl_Position = projectionMatrix * v; }`;
 const DARK_F = `varying vec3 vWp; varying float vD; ${LIGHT_GLSL} void main() { vec3 k = 1.0 - vD * vec3(0.66, 0.62, 0.56); gl_FragColor = vec4(pow(mix(k, vec3(1.0), aaHazeAmount(vWp)), vec3(1.0 / 2.6)), 1.0); }`;
 const SOFT = { drift: 0.2, mossmound: 0.5, saltlick: 0.35, hummock: 0.35, moraine: 0.4, earthmound: 0.55, anthill: 0.55, antlers: 0.4, iceblock: 0.35, deadpine: 0.45, charred: 0.5, dune: 0.12, whalebone: 0.3, timber: 0.34, post: 0.4 }, CROWN = { thicket: 0.72, bentthorn: 0.5, deadshrub: 0.5 }, LIES = { windfall: 0.16, larchlog: 0.13, oaklog: 0.2, driftwood: 0.16 };   // how dark it is round its foot (else 0.72), how wide a crown stands over it, and how wide a trunk lies there (all as a part of its height)
 

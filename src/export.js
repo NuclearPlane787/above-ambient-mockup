@@ -5,7 +5,8 @@ import { MARKS } from './marks.js';
 import { SIZE_M, MIN_M, MAX_M, SEA_LEVEL_M, LAPSE_C_PER_M, LIMITS, RESOURCES, REGION_MAIN_SITE } from './constants.js';
 import { banks, inPolygon, lineLength } from './geometry.js';
 import { runChecks } from './checks.js';
-import { heatSinks } from './checks-world.js';
+import { heatSinks, oneOfAKind } from './checks-world.js';
+import { all, hasMesh, footOf, heightOf } from './formations/list.js';
 import { climateField } from './climate.js';
 import { biomeMap } from './biomes.js';
 
@@ -150,6 +151,7 @@ export function worldJson(layout, world, { biomes = null, layers = true } = {}) 
   };
   const sinks = new Map(heatSinks(layout, world).map((q) => [q.id, q])), sink = (id) => { const q = sinks.get(id); return !q || (q.mw === null && !q.no_limit) ? {} : { sink_mw: q.no_limit ? null : r1(q.mw) }; };   // null: no limit; left out: not known
   const flow = (id) => layout.rivers?.find((r) => r.id === id)?.flow_m3_s;
+  const formations = all(layout), foot = heightOf(world), round = oneOfAKind({ formations }, world);     // a mesh's foot is where it stands; of one that is all land, the ground round it
   const water = [
     ...g.lakes.map((l) => ({ id: l.id, name: l.name, kind: 'lake', surface_m: r2(l.surface), deep_water_c: deepC(l.id), frozen: !!l.frozen, depth_m: l.depth, ...sink(l.id), polygon: poly(l.polygon) })),
     ...g.rivers.map((r) => {
@@ -202,6 +204,8 @@ export function worldJson(layout, world, { biomes = null, layers = true } = {}) 
     }),
     water,
     waymarks: (layout.marks ?? []).map((m) => ({ id: m.id, kind: m.kind, name: m.name ?? MARKS[m.kind]?.name, x: r1(m.x), y: r1(m.y), z: ground(m.x, m.y), height_m: m.size_m, yaw_deg: m.yaw_deg ?? 0 })),
+    // one of a kind each. file: its mesh, in metres, y up, the foot at the origin, not turned; one without a file is part of height.png
+    formations: formations.map((f, i) => ({ id: f.id, name: f.name, region: f.region ?? null, x: r1(f.x), y: r1(f.y), z: r2(hasMesh(f) ? footOf(foot, f) : round[i].foot), yaw_deg: f.yaw_deg, height_m: f.height_m, width_m: f.width_m, made: f.made, what: f.what, ...(layers && hasMesh(f) && { file: `formations/${f.id}.glb` }) })),
     trails: (layout.trails ?? []).map((t) => ({ id: t.id, name: t.name, width_m: t.width_m, line: t.points.map((p) => p.map(r1)) })),   // trodden paths: only looks, nothing depends on them
     places: (layout.places ?? []).map((p) => ({ name: p.name, x: r1(p.x), y: r1(p.y) })),
     features: shapes,

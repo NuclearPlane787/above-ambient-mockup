@@ -15,7 +15,7 @@ export const NEAR_M = [138, 170], ASK_M = 320, DROP_M = 420, EXTRA_M = [3400, 38
 const PAGE = 60000, PAGE_I = 180000, SHEET_TEXELS = 128, SHEET_M = 560, SHADE = 0.4, THINGS = 0.5, living = await import('./marks-living.js').then((m) => m.SHAPES, () => null) ?? {};   // the other half of the shapes, if it is there
 const st = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, linear = (c) => c.map((v) => Math.pow(v / 255, 2.2)), mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-const VERTEX = `attribute vec4 aN, aC; attribute vec2 aU; uniform vec2 uBand; uniform float uTall;
+export const VERTEX = `attribute vec4 aN, aC; attribute vec2 aU; uniform vec2 uBand; uniform float uTall;
 #ifdef NEAR
 uniform vec4 uAt, uMine; uniform float uHere;
 #else
@@ -38,7 +38,7 @@ void main() {
   if (gone) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 v = viewMatrix * vec4(position, 1.0); v.xyz *= 1.0 - 0.004 * smoothstep(60.0, 900.0, -v.z); gl_Position = projectionMatrix * v;   // far away it wins against coarser ground
 }`;
-const FRAGMENT = `varying vec3 vWp, vN, vC, vP; varying vec2 vX; varying float vUp; flat varying vec4 vMine; flat varying float vFade, vLook, vSky; ${LIGHT_GLSL}
+export const FRAGMENT = `varying vec3 vWp, vN, vC, vP; varying vec2 vX; varying float vUp; flat varying vec4 vMine; flat varying float vFade, vLook, vSky; ${LIGHT_GLSL}
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 // smooth noise 0..1 and which way it rises

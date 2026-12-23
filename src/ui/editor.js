@@ -23,6 +23,8 @@ export const KINDS = {
   clearings: { shape: 'area', colour: '#d9e8b0', make: () => ({}) },
   places: { shape: 'spot', colour: '#e7edf0', make: () => ({ name: 'New place' }) },
   marks: { shape: 'spot', colour: '#f6d9a8', make: () => ({ kind: 'cairn', yaw_deg: 0, size_m: 3 }) },
+  // fixed: its shape is made in src/formations/, so one can be moved, turned or taken away here, not added
+  formations: { shape: 'spot', colour: '#ffe0a0', fixed: true, make: () => ({ name: '', region: '', yaw_deg: 0, height_m: 30, width_m: 40, made: 'mesh', what: '' }) },
   later_starts: { shape: 'spot', colour: '#ffcf5c', make: () => ({ name: 'New start', why: '' }) },
 };
 const SINGLE = { start: '#ffcf5c', early_access: '#e39a52' };   // one of each: can be moved, not added or deleted
@@ -103,7 +105,7 @@ export function createEditor({ layout, snapshot, view, height, changed, selected
     else { layout()[sel.kind].splice(sel.i, 1); ed.sel = null; }
     changed(false); selected();
   };
-  ed.add = (kind) => { ed.sel = null; ed.adding = { kind, pts: [] }; selected(); };
+  ed.add = (kind) => { if (KINDS[kind].fixed) return; ed.sel = null; ed.adding = { kind, pts: [] }; selected(); };
   function addPoint(x, y) {
     const { kind, pts } = ed.adding; pts.push([clamp(x), clamp(y)]);
     if (KINDS[kind].shape === 'spot') finish(); else selected();

@@ -5,8 +5,10 @@ import { el, fmt, metres, duration } from '../ui/dom.js';
 import { dist } from '../geometry.js';
 import { createMapView, worldPicture } from './mapview.js';
 import { startTrip, stepTrip, thin, jumpTrip, endTrip, planOf, plannedTime, sprinted, versus, addTrip, bearing, compass, initials, POINT_M, NEAR_M } from './trips.js';
-import { pickPlace, judge, byRegion, regionAt, reachFrom, standNear, CLOSE_M } from './guess.js';
+import { pickPlace, judge, sideBySide, regionAt, reachFrom, standNear, CLOSE_M, FORMATIONS } from './guess.js';
 import { createKeep, EVERY_S, LOG_S, TRAIL_POINTS } from './keep.js';
+import { all } from '../formations/list.js';
+import { rockGap } from '../formations/solids.js';
 
 export const KEYS = [['Click or drag', 'look'], ['W A S D', 'walk'], ['Shift', 'sprint'], ['Space', 'jump'], ['E', 'ride'], ['Q', 'another way'], ['M', 'map'], ['T', 'time'], ['G', 'where am I?'], ['L', 'trips'], ['N', 'sound'], ['H', 'these keys'], ['Escape', 'back to the planner']];
 const HOURS = [['09:00', 9], ['13:00', 13], ['Dusk', 17.6], ['Midnight', 0]], RATES = [['Stop', 0], ['1×', 1], ['10×', 10], ['60×', 60]];
@@ -21,11 +23,11 @@ async function stylesheet() {                                         // once a 
   const link = el('link', { id: 'aaw-css', rel: 'stylesheet', href: new URL('./walk.css', import.meta.url).href });
   await new Promise((done) => { link.onload = link.onerror = done; setTimeout(done, 2000); document.head.append(link); });
 }
-// Every place with a name: sites, landmarks, the smaller names on the map and the waymarks that have one
-export const namedPlaces = (L) => [...(L.sites ?? []).map((s) => ({ name: s.name || s.id, x: s.x, y: s.y, what: 'site' })), ...(L.regions ?? []).filter((r) => r.landmark).map((r) => ({ name: r.landmark.name, x: r.landmark.x, y: r.landmark.y, what: 'landmark' })), ...[...(L.places ?? []), ...(L.marks ?? []).filter((m) => m.name)].map((p) => ({ name: p.name, x: p.x, y: p.y, what: 'place' }))];
+// Every place with a name: sites, landmarks, formations, the smaller names on the map and the waymarks that have one
+export const namedPlaces = (L) => [...(L.sites ?? []).map((s) => ({ name: s.name || s.id, x: s.x, y: s.y, what: 'site' })), ...(L.regions ?? []).filter((r) => r.landmark).map((r) => ({ name: r.landmark.name, x: r.landmark.x, y: r.landmark.y, what: 'landmark' })), ...all(L).map((f) => ({ name: f.name, x: f.x, y: f.y, what: 'formation', wide: f.width_m ?? 0 })), ...[...(L.places ?? []), ...(L.marks ?? []).filter((m) => m.name)].map((p) => ({ name: p.name, x: p.x, y: p.y, what: 'place' }))];
 
 export async function create(ctx) {
-  const { state, land, layout: L, bus } = ctx, host = ctx.host ?? document.body, keep = createKeep(ctx.store, land), { walk: saved, log } = keep, places = namedPlaces(L), off = [];
+  const { state, land, layout: L, bus } = ctx, host = ctx.host ?? document.body, keep = createKeep(ctx.store, land), { walk: saved, log } = keep, places = namedPlaces(L), set = all(L).length ? FORMATIONS : null, off = [];   // set: guesses are counted apart from v0.2.0's, which had no formations to steer by
   const mine = (list) => list.filter((o) => o.map === (L.id ?? null)), listen = (target, name, f) => { target.addEventListener(name, f); off.push(() => target.removeEventListener(name, f)); };
   await stylesheet();
   let offset = null, airs = Object.keys(AIR); if (ctx.parts?.weather) try { const m = await import('./weather.js'); offset = m.tempOffset ?? null; airs = m.WEATHERS ?? airs; } catch (e) { console.warn(`walk: the weather's temperature: ${e.message}`); }
@@ -47,7 +49,7 @@ export async function create(ctx) {
   const hidden = () => round?.phase === 'look';                       // while you guess, nothing may give the place away
   const nameOf = (x, y) => { let best = null, d = 600; for (const p of places) { const q = dist(x, y, p.x, p.y); if (q < d) { d = q; best = p; } } return best ? (d < 150 ? best.name : `Near ${best.name}`) : regionAt(L, x, y)?.name ?? 'Open country'; };
   const away = (p, words = compass) => { const d = dist(state.x, state.y, p.x, p.y); return d < 1 ? 'here' : `${metres(d)} ${words(bearing(state.x, state.y, p.x, p.y))}`; };
-  const flood = reachFrom(land, L.start.x, L.start.y), reachable = (x, y) => ctx.reachable ? !!ctx.reachable(x, y) : flood.has(x, y);
+  const flood = reachFrom(land, L.start.x, L.start.y), rock = ctx.parts?.plants?.scatter?.rockOff ?? rockGap(land), onRock = (x, y) => rock(x, y, true) < 1.5, reachable = (x, y) => (ctx.reachable ? !!ctx.reachable(x, y) : flood.has(x, y)) && !onRock(x, y);   // nobody is sent into a formation: only to its foot
 
   // ---- panels: one at a time
   function shut() {
@@ -77,8 +79,9 @@ export async function create(ctx) {
 
   // ---- trips
   const here = () => ({ x: state.x, y: state.y, z: land.base(state.x, state.y), riding: !!state.riding });
+  const short = (p, s) => Math.max(0, dist(s.x, s.y, p.x, p.y) - (p.wide ?? 0) / 2);                       // at the foot of a formation you have arrived
   // Where a walk to a place really ends: the nearest ground that can be reached. Over NEAR_M off, the trip says so in its name.
-  const ends = new Map(), endOf = (p) => { let s = ends.get(p); if (s === undefined) { s = standNear(land, p.x, p.y, 1500, reachable); if (s) s = { ...s, off: dist(s.x, s.y, p.x, p.y) }; ends.set(p, s); } return s; };
+  const ends = new Map(), endOf = (p) => { let s = ends.get(p); if (s === undefined) { s = standNear(land, p.x, p.y, 1500, reachable); if (s) s = { ...s, off: short(p, s) }; ends.set(p, s); } return s; };
   const goal = (p, s) => ({ name: s.off > NEAR_M && places.some((q) => q.name === p.name) ? `Towards ${p.name}` : p.name, x: s.x, y: s.y, short: s.off > NEAR_M ? s.off : 0 });
   function begin(to) {
     if (trip) finish('given up'); const t = trip = log.now = startTrip(here(), to, nameOf(state.x, state.y)); t.map = L.id ?? null; old = null; keep.saveLog(); ask(t);
@@ -130,7 +133,7 @@ export async function create(ctx) {
       if (bare) { body.replaceChildren(...(round?.phase === 'shown' ? shown() : looking())); stay(node); return; }
       const kids = [];
       if (spot) {
-        const k = land.kind(spot.x, spot.y), w = land.water(spot.x, spot.y), g = land.ground(spot.x, spot.y), s = standNear(land, spot.x, spot.y, 1500, reachable), moved = s ? dist(s.x, s.y, spot.x, spot.y) : 0, why = w && !w.frozen ? 'in the water' : g === 1 ? 'too steep to stand on' : 'out of reach on foot';
+        const k = land.kind(spot.x, spot.y), w = land.water(spot.x, spot.y), g = land.ground(spot.x, spot.y), s = standNear(land, spot.x, spot.y, 1500, reachable), moved = s ? short(spot, s) : 0, why = w && !w.frozen ? 'in the water' : g === 1 ? 'too steep to stand on' : onRock(spot.x, spot.y) ? 'solid rock' : 'out of reach on foot';
         kids.push(el('h3', {}, spot.name), el('p', {}, `${w && !w.frozen ? 'Open water' : w ? 'Lake ice' : k.name}, at ${fmt(w ? w.level : land.base(spot.x, spot.y))} m. ${dist(state.x, state.y, spot.x, spot.y) < 5 ? 'You are here.' : `${away(spot)} of you.`}`), !s ? el('p', { class: 'dim' }, `This is ${why}.`) : moved > NEAR_M && el('p', { class: 'dim' }, `This is ${why}: the nearest ground you can walk to is ${metres(moved)} away.`),
           s && el('div', { class: 'row' }, button('Walk there', () => { close(); begin(goal(spot, { ...s, off: moved })); }, { class: 'main', id: 'aaw-walk' }), button('Go there now', () => { close(); goThere(s.x, s.y); }, { id: 'aaw-jump' })));
       } else kids.push(el('p', {}, 'Click a place to walk to it or to go there now.'), el('p', { class: 'dim' }, 'Scroll or pinch to zoom, drag to move. With the keys: the arrows and Enter, + and −.'));
@@ -138,11 +141,14 @@ export async function create(ctx) {
       else if (trip) kids.push(el('h3', {}, onTheWay(trip.to.name)), el('p', {}, `${metres(trip.m)} in ${duration(trip.s)} so far.${trip.plan ? ` The planner: ${metres(trip.plan.m)}, ${duration(trip.plan.walk_s)} walking.` : ''}`), trip.line && el('p', { class: 'dim' }, 'Blue: the planner\'s way. Orange: yours.'), button('Give up', () => finish('given up')));
       body.replaceChildren(...kids.filter(Boolean)); stay(node);
     }
-    const table = () => { const { all, rows } = byRegion(mine(log.guesses), L); return all.n ? [el('h3', {}, 'So far'), el('table', {}, el('thead', {}, el('tr', {}, ['Region', 'Times', 'Median error', 'Within 1 km'].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, [...rows, { name: 'All', ...all }].map((r) => el('tr', { class: r.id ? null : 'all' }, el('td', {}, r.name, r.taken_for && el('small', {}, `taken for ${r.taken_for}`)), el('td', {}, fmt(r.n)), el('td', {}, metres(r.median_m)), el('td', {}, percent(r.close))))))] : []; };
+    const table = () => {                                              // v0.2.0's results beside those with the formations: did you get better?
+      const { was, now, rows } = sideBySide(mine(log.guesses), L); if (!was.n && !now.n) return []; const cell = (r) => el('td', {}, r?.n ? [metres(r.median_m), el('small', {}, `${percent(r.close)} of ${fmt(r.n)}`)] : '–'), taken = (r) => (r.now ?? r.was)?.taken_for;
+      return [el('h3', {}, 'So far'), el('p', { class: 'dim' }, 'Median error, and how many of your guesses were within 1 km.'), el('table', {}, el('thead', {}, el('tr', {}, ['Region', 'v0.2.0', 'With formations'].map((t) => el('th', { scope: 'col' }, t)))), el('tbody', {}, [...rows, { name: 'All', was, now }].map((r) => el('tr', { class: r.id ? null : 'all' }, el('td', {}, r.name, taken(r) && el('small', {}, `taken for ${taken(r)}`)), cell(r.was), cell(r.now)))))];
+    };
     const looking = () => [el('p', {}, 'Click where you think you are.'), el('p', { class: 'dim' }, 'Not sure yet? Close the map, walk and look around as long as you like.'), el('div', { class: 'row two' }, button('Look around more', () => close(), { class: 'main' }), button('Back to where I was', back)), ...table()];
     const shown = () => { const g = round.result, far = g.m; return [el('p', { class: 'big' }, far < 1 ? 'Exactly right' : `${metres(far)} off`), el('p', {}, `You are in ${regionAt(L, g.x, g.y)?.name ?? 'open country'}: ${land.kind(g.x, g.y).name.toLowerCase()}. It took you ${duration(g.s)}.`), el('div', { class: 'row two' }, button('Another', setDown, { class: 'main', id: 'aaw-another' }), button('Stay here', () => close(), { id: 'aaw-stay' }), button('Back to where I was', back, { id: 'aaw-back' })), ...table()]; };
     function answer(x, y) {
-      if (round?.phase !== 'look') return; const g = round.result = judge(round.region, state, { x, y }, round.s); g.map = L.id ?? null; log.guesses.push(g); round.phase = 'shown'; keep.saveLog();
+      if (round?.phase !== 'look') return; const g = round.result = judge(round.region, state, { x, y }, round.s); g.map = L.id ?? null; if (set) g.set = set; log.guesses.push(g); round.phase = 'shown'; keep.saveLog();
       m.guess = g; refresh(); view.draw(); body.querySelector('button')?.focus({ preventScroll: true });
     }
     refresh(); let was = 0;
@@ -152,7 +158,7 @@ export async function create(ctx) {
   // ---- "Where am I?"
   function setDown() {
     if (!round) remember(); const before = round?.before ?? { ...(state.riding && saved.place ? saved.place : { x: state.x, y: state.y, yaw: state.yaw, pitch: state.pitch }) };   // out of a ride you go back to where you last stood
-    const at = pickPlace(land, (Date.now() ^ (log.guesses.length * 7919)) | 0, { results: mine(log.guesses), reachable }); if (!at) { say('There is nowhere to set you down on this map.'); return; }
+    const at = pickPlace(land, (Date.now() ^ (log.guesses.length * 7919)) | 0, { results: mine(log.guesses).filter((g) => (g.set ?? null) === set), reachable }); if (!at) { say('There is nowhere to set you down on this map.'); return; }
     round = { phase: 'look', region: at.region, before, s: 0, result: null }; close(); jumping = true; const [x, y] = ctx.walk?.clearSpot?.(at.x, at.y, 3) ?? [at.x, at.y]; try { ctx.walk?.teleport(x, y, at.yaw, 0); } finally { jumping = false; } showPrompt();
     say('Where are you? Look and walk around as long as you like. G or M opens the bare map to point at.', 14);
   }
@@ -204,7 +210,7 @@ export async function create(ctx) {
   off.push(bus.on('say', (t) => say(t, 2)));
   off.push(bus.on('pause', (on) => { still.hidden = !on || !!panel; if (on) saveAll(); }), bus.on('frame', () => { if (asked === null) { asked = !saved.keys; if (asked && !panel) open('keys'); } }));
   const HINT = 'Click to look around again. Escape: back to the planner.';                                                  // the browser's own Escape only frees the pointer: say what comes next
-  off.push(bus.on('lock', (on) => { if (!on && !panel && !state.paused) say(HINT, 6); else if (on && toast.said === HINT) put(toast, null); }));
+  off.push(bus.on('lock', (on) => { if (!on && !panel && !state.panel && !state.paused) say(HINT, 6); else if (on && toast.said === HINT) put(toast, null); }));
   listen(window, 'pagehide', saveAll); listen(document, 'visibilitychange', () => { if (document.hidden) saveAll(); });
 
   if (log.now) { trip = log.now; const p = here(); if (dist(trip.at.x, trip.at.y, p.x, p.y) > 30) jumpTrip(trip, p); else Object.assign(trip.at, p); say(`Still ${onTheWay(trip.to.name).toLowerCase().slice(0, 10)}${onTheWay(trip.to.name).slice(10)}.`); }   // the page was closed in the middle of a trip

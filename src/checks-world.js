@@ -1,4 +1,4 @@
-// Is it a good world, and not only a playable one? Six checks beside the nine in checks.js, which registers them and lends
+// Is it a good world, and not only a playable one? Seven checks beside the nine in checks.js, which registers them and lends
 // its walking tools through ctx (importing them here would go round in a circle). The limits are in LIMITS; the numbers
 // below only say how a thing is measured.
 import { LIMITS, RESOURCES, REQUIRED_SITES, REGION_MAIN_SITE } from './constants.js';
@@ -349,6 +349,76 @@ function checkBorders(layout, world, ctx) {
   return items;
 }
 
+// ---- 7. pinpoint: can you tell exactly where you are, without the map? ----
+// From eye level on every square of dry land you can walk to: something one of a kind near by, and a second one anywhere, each
+// standing clear of the land in front by so many degrees. Trees are left out.
+export const PINPOINT = { square_m: 32, eye_m: 1.7, near_m: 600, clear_deg: 2, least: 0.8, least_start: 0.85 };
+const LANDMARK_R = { cone: (f) => f.r * 0.9, whale: (f) => f.w ?? f.r / 2, horn: (f) => Math.min(f.r, 150), fin: (f) => Math.min(100, lengthOf(f.points) / 2) }, lengthOf = (P) => { let s = 0; for (let i = 1; i < P.length; i++) s += dist(P[i][0], P[i][1], P[i - 1][0], P[i - 1][1]); return s; };
+const surfaceOf = (w) => { const S = new Float32Array(w.h.length); for (let i = 0; i < S.length; i++) S[i] = Math.max(0, w.waterKind[i] ? Math.max(w.h[i], w.waterLevel[i]) : w.h[i]); return S; };   // what an eye sees: the land, the water where there is some
+function betweenOf(world, S) { const { n, step } = world, H = half(world), top = n - 1.001; return (x, y) => { const c = Math.min(top, Math.max(0, (x + H) / step)), r = Math.min(top, Math.max(0, (H - y) / step)), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * n + i; return (S[k] * (1 - u) + S[k + 1] * u) * (1 - v) + (S[k + n] * (1 - u) + S[k + n + 1] * u) * v; }; }
+// Everything there is one of: { name, x, y, foot, top, r }: the regions' landmarks, the formations, and a named waymark if there is no other of its kind, with a name or without.
+// r: this much of the land before its middle is its own, and hides nothing of it
+export function oneOfAKind(layout, world, S = surfaceOf(world)) {
+  const { n, step } = world, H = half(world), at = betweenOf(world, S), ring = (x, y, r) => { const v = Float32Array.from({ length: 24 }, (_, k) => at(x + Math.cos(k * Math.PI / 12) * r, y + Math.sin(k * Math.PI / 12) * r)).sort(); return v[12]; };
+  const highest = (x, y, r) => { let z = -Infinity; for (let b = -Math.ceil(r / step); b <= r / step; b++) for (let a = -Math.ceil(r / step); a <= r / step; a++) { const X = x + a * step, Y = y + b * step; if (a * a + b * b > r * r / step / step || Math.abs(X) > H || Math.abs(Y) > H) continue; const i = Math.round((H - Y) / step) * n + Math.round((X + H) / step); if (S[i] > z) z = S[i]; } return z; };
+  const ofLand = (o, r) => ({ name: nameOf(o), x: o.x, y: o.y, r, foot: ring(o.x, o.y, r), top: highest(o.x, o.y, Math.min(r, 200)) }), kinds = {}, marks = list(layout.marks).filter((m) => { if (has(m)) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1; return has(m) && m.name; });
+  const featureAt = (m) => { let best = null, d = Infinity; for (const f of list(layout.features)) { const far = f.points ? nearestOnLine(f.points, m.x, m.y).d : dist(f.x, f.y, m.x, m.y); if (f.kind !== 'pit' && f.kind !== 'flow' && far < Math.max(30, (f.r ?? 0) / 2) && far < d) { d = far; best = f; } } return best; };
+  return [
+    ...list(layout.regions).map((r) => r.landmark).filter(has).map((m) => { const f = featureAt(m); return ofLand(m, f ? Math.max(25, LANDMARK_R[f.kind]?.(f) ?? f.r) : 150); }),
+    ...list(layout.formations).filter(has).map((f) => { const r = Math.min(f.width_m / 2, 40); if (f.made === 'land') return { ...ofLand(f, Math.max(20, f.width_m / 2)), r }; const foot = at(f.x, f.y); return { name: nameOf(f), x: f.x, y: f.y, r, foot, top: foot + f.height_m }; }),   // a mesh stands on its foot; land is as high as it is
+    ...marks.filter((m) => kinds[m.kind] === 1).map((m) => { const foot = at(m.x, m.y); return { name: m.name, x: m.x, y: m.y, r: 4, foot, top: foot + (m.size_m ?? 5) }; }),
+  ];
+}
+// What every square says: 0: nothing near by is in view, 1: something is, but no second one, 2: exactly where you are; 255: water, or out of reach. field: the walk from the start
+export function pinpoint(layout, world, field) {
+  const S = surfaceOf(world), at = betweenOf(world, S), T = oneOfAKind(layout, world, S), H = half(world), { square_m: Q, eye_m, near_m, clear_deg } = PINPOINT, N = Math.floor(2 * H / Q), says = new Uint8Array(N * N).fill(255), least = clear_deg * Math.PI / 180, many = T.length;
+  const X = Float64Array.from(T, (t) => t.x), Y = Float64Array.from(T, (t) => t.y), top = Float64Array.from(T, (t) => t.top), foot = Float64Array.from(T, (t) => t.foot), R = Float64Array.from(T, (t) => t.r), far2 = Float64Array.from(T, (t) => (Math.max(t.r + 4, (t.top - t.foot) / 2 / Math.tan(least / 2))) ** 2), D = new Float64Array(many), order = [];   // beyond far2 all of it is less than clear_deg tall
+  // is enough of it clear of the land between? Out from the eye, until something hides it
+  const clear = (x, y, e, k) => {
+    const d = D[k]; if (d < R[k] + 4) return true; const up = Math.atan((top[k] - e) / d); if (up - Math.atan((foot[k] - e) / d) < least) return false;
+    const over = Math.tan(up - least), ux = (X[k] - x) / d, uy = (Y[k] - y) / d, end = d - R[k]; for (let t = 8; t < end; t += t < 400 ? 6 : 12) if (at(x + ux * t, y + uy * t) - e > over * t) return false; return true;
+  };
+  for (let r = 0, i = 0; r < N; r++) for (let c = 0; c < N; c++, i++) {
+    const x = (c + 0.5) * Q - H, y = H - (r + 0.5) * Q, j = nearIdx(world, x, y); if (world.waterKind[j] || !(field.dist[Math.round((H - y) / field.step) * field.n + Math.round((x + H) / field.step)] < Infinity)) continue;
+    const e = at(x, y) + eye_m; order.length = 0; for (let k = 0; k < many; k++) { const a = X[k] - x, b = Y[k] - y, q = a * a + b * b; if (q < far2[k]) { D[k] = Math.sqrt(q); order.push(k); } }
+    let near = -1; for (const k of order) if (D[k] < near_m && clear(x, y, e, k)) { near = k; break; }
+    if (near < 0) { says[i] = 0; continue; }
+    says[i] = 1; order.sort((a, b) => (top[b] - foot[b]) / D[b] - (top[a] - foot[a]) / D[a]); for (const k of order) if (k !== near && clear(x, y, e, k)) { says[i] = 2; break; }
+  }
+  return { says, n: N, things: T };
+}
+// A formation is as wide as it says across its front and at most 30 m deep here: no railway through it, no site under it, nothing of it in the runway's approaches
+function inTheWay(layout, world) {
+  const F = list(layout.formations).filter(has), rails = list(world.geometry?.routes).filter((r) => r.kind === 'rail' && list(r.line).length > 1), runway = list(layout.sites).find((s) => s.id === 'runway' && has(s) && Array.isArray(s.flat_m)), out = []; if (!F.length) return out;
+  const ground = betweenOf(world, surfaceOf(world)), fr = runway && siteFrame(runway);
+  for (const f of F) {
+    const a = (f.yaw_deg ?? 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), w = (f.width_m ?? 0) / 2, deep = Math.min(w, 15), P = []; for (let u = -w; u <= w; u += Math.max(4, w / 8)) P.push([f.x + u * c, f.y - u * s]); const say = (what, x, y) => out.push(bad(`${nameOf(f)} at ${at(f.x, f.y)} ${what}`, { x: x ?? f.x, y: y ?? f.y }));
+    for (const r of rails) { const q = P.map((p) => nearestOnLine(r.line, p[0], p[1])).reduce((m, v) => (v.d < m.d ? v : m)); if (q.d < deep + 4) say(`stands on the railway ${nameOf(r)}`, q.x, q.y); }
+    for (const o of list(layout.sites)) if (has(o) && Array.isArray(o.flat_m) && P.some((p) => siteDistance(o, p[0], p[1]) < deep)) say(`stands on the site ${nameOf(o)}`);
+    if (runway) for (const p of P) { const dx = p[0] - runway.x, dy = p[1] - runway.y, u = Math.abs(dx * fr.ux + dy * fr.uy) - fr.hl, v = Math.abs(dx * fr.vx + dy * fr.vy); if (u < 0 || u > LIMITS.approach_length_m || v > fr.hw) continue; const end = Math.sign(dx * fr.ux + dy * fr.uy), over = Math.max(0, ground(f.x, f.y)) + (f.made === 'land' ? 0 : f.height_m) - ground(runway.x + end * fr.hl * fr.ux, runway.y + end * fr.hl * fr.uy) - u * LIMITS.approach_slope; if (over > 0) { say(`stands ${m0(over)} into the runway's approach`); break; } }
+  }
+  return out.length ? out : [good(`None of the ${count(F.length, 'formation')} stands on a railway, on a site or in the runway's approaches`, { x: F[0].x, y: F[0].y })];
+}
+function checkPinpoint(layout, world, ctx) {
+  if (!has(layout.start)) return [bad('The layout has no start point to walk from')];
+  const { square_m: Q, near_m, least, least_start } = PINPOINT, field = ctx.field ?? ctx.walkField(world, layout.start.x, layout.start.y), { says, n, things } = pinpoint(layout, world, field), H = half(world), km2 = (q) => q * Q * Q / 1e6, xy = (i) => [(i % n + 0.5) * Q - H, H - (Math.floor(i / n) + 0.5) * Q];
+  const home = list(layout.regions).find((r) => list(r.polygon).length > 2 && inPolygon(r.polygon, layout.start.x, layout.start.y)), all = [0, 0, 0], start = [0, 0, 0], inHome = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) if (says[i] < 3) { all[says[i]]++; if (home && inPolygon(home.polygon, ...xy(i))) { inHome[i] = 1; start[says[i]]++; } }
+  const sum = (v) => v[0] + v[1] + v[2], share = (v) => v[2] / (sum(v) || 1), items = []; if (!sum(all)) return [bad('No dry land can be walked to from the start')];
+  // where it doesn't: patches of squares that touch, the largest first
+  const seen = new Uint8Array(n * n), patches = []; for (let s = 0; s < n * n; s++) if (says[s] < 2 && !seen[s]) { const P = [s]; seen[s] = 1; for (let q = 0; q < P.length; q++) { const c = P[q] % n, r = (P[q] - c) / n; for (let b = Math.max(0, r - 1); b <= Math.min(n - 1, r + 1); b++) for (let a = Math.max(0, c - 1); a <= Math.min(n - 1, c + 1); a++) { const j = b * n + a; if (!seen[j] && says[j] < 2) { seen[j] = 1; P.push(j); } } } patches.push(P); }
+  patches.sort((a, b) => b.length - a.length); const spotOf = (P) => {
+    const [x, y] = middleOf(P.map(xy)), t = things.length ? things.reduce((a, b) => (dist(b.x, b.y, x, y) < dist(a.x, a.y, x, y) ? b : a)) : null, d = t ? dist(t.x, t.y, x, y) : Infinity, alone = P.filter((i) => says[i] === 1).length > P.length / 2;
+    return { x, y, km2: km2(P.length), start: inHome[P[0]] === 1, text: `${km2(P.length).toFixed(2)} km² around ${at(x, y)}${inHome[P[0]] ? `, in ${nameOf(home)}` : ''}: ${alone ? 'one in view, no second' : !t ? 'nothing to steer by' : d < near_m ? `${t.name}, ${m0(d)} away, is hidden or too low` : `the nearest is ${t.name}, ${m0(d)} away`}` };
+  }, spots = patches.slice(0, 8).map(spotOf), worst = (mine) => { const P = mine ? patches.find((q) => inHome[q[0]]) : patches[0]; return P ? spotOf(P) : null; };
+  const line = (v, name, limit, w) => (share(v) >= limit ? good : bad)(`${name}: ${pc1(share(v))} of the ${km2(sum(v)).toFixed(1)} km² of dry land you can walk to says exactly where you are, at least ${pc1(limit)}. Nothing one of a kind in view within ${near_m} m: ${pc1(v[0] / (sum(v) || 1))}; only that one, no second: ${pc1(v[1] / (sum(v) || 1))}${w ? `. Worst: ${w.text}` : ''}`, { x: w?.x ?? layout.start.x, y: w?.y ?? layout.start.y, value: share(v), limit });
+  items.push(line(all, 'Everywhere', least, worst(false))); if (home && sum(start)) items.push(line(start, nameOf(home), least_start, worst(true)));
+  for (const o of inTheWay(layout, world)) items.push(o); const marks = list(layout.regions).filter((r) => has(r.landmark)).length, own = list(layout.formations).filter(has).length, twins = list(layout.marks).filter((m) => has(m) && m.name && !things.some((t) => t.name === m.name)).map((m) => m.name);
+  if (spots.length) items.push(good(`For information, the ${spots.length} largest of ${count(patches.length, 'area')} without: ${spots.map((s) => s.text).join('; ')}`, { x: spots[0].x, y: spots[0].y, points: spots.map((s) => [s.x, s.y]), spots }));
+  items.push(good(`${count(things.length, 'one-of-a-kind thing')}: ${count(marks, 'landmark')}, ${count(own, 'formation')}, ${count(things.length - marks - own, 'named waymark')}${twins.length ? `. Not counted, because there are more of their kind: ${twins.join(', ')}` : ''}`, { x: things[0]?.x ?? layout.start.x, y: things[0]?.y ?? layout.start.y, points: things.map((t) => [t.x, t.y]) }));
+  return items;
+}
+
 // [id, title, check(layout, world, ctx)]; ctx = { ...WALK_TOOLS, slow } from checks.js
 export const WORLD_CHECKS = [['places', 'Several places for every resource', checkPlaces], ['empty', 'Little empty land', checkEmpty], ['hub', 'No hub: walks spread over the map', checkHub],
-  ['choice', 'A choice of sites in Eras 4 to 6', checkChoice], ['sinks', 'Every site has a sink big enough', checkSinks], ['borders', 'No sudden borders', checkBorders]];
+  ['choice', 'A choice of sites in Eras 4 to 6', checkChoice], ['sinks', 'Every site has a sink big enough', checkSinks], ['borders', 'No sudden borders', checkBorders], ['pinpoint', 'Pinpoint: you can tell exactly where you are', checkPinpoint]];

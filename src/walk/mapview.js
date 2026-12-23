@@ -5,8 +5,9 @@ import { centroid } from '../geometry.js';
 import { BIOMES, TREES } from '../colour.js';
 import { KINDS, ICE, LAKE_ICE } from './cover.js';
 import { markSign } from '../ui/draw.js';
+import { all, SYMBOLS } from '../formations/list.js';
 
-const INK = '#f1f4ef', DARK = 'rgba(13,17,20,0.78)', WARM = '#f0a75c', COOL = '#a9dcff', FONT = 'system-ui, sans-serif', SIDE_PX = 280;   // SIDE_PX: kept free for the card on the right
+const INK = '#f1f4ef', DARK = 'rgba(13,17,20,0.78)', WARM = '#f0a75c', COOL = '#a9dcff', FONT = 'system-ui, sans-serif', SIDE_PX = 280, STONE = '#f6efdc', signs = {};   // SIDE_PX: kept free for the card on the right
 
 // ---- the ground from above: the planner's own picture if there is one, else drawn from what the walk has loaded anyway
 function shade(px, j, r, g, b, gx, gy) {                              // light from the north-west, as on the planner's map
@@ -44,9 +45,10 @@ export async function worldPicture({ mapImage, land, cover }) {
   return cover ? fromCover(land, cover) : fromKinds(land);
 }
 
+export const signSize = (s) => Math.min(2, Math.max(0.85, s * 6));     // a formation's sign, against its box of 16: s: dots to a metre
 // ---- the view. click(x, y): a place pointed at, in metres. marks: { img, bare, me, trail, trip, spot, guess }, all but img optional
 export function createMapView(canvas, land, { click }) {
-  const g = canvas.getContext('2d', { alpha: false }), v = { cx: 0, cy: 0, s: 0.08, w: 1, h: 1, k: 1, ox: 0, oy: 0 }, marks = {}, L = land.L;
+  const g = canvas.getContext('2d', { alpha: false }), v = { cx: 0, cy: 0, s: 0.08, w: 1, h: 1, k: 1, ox: 0, oy: 0 }, marks = {}, L = land.L, shapes = all(L);
   let queued = 0, fitted = true, held = null, cross = null;            // cross: the pointer of somebody using the keys
   const X = (x) => (x - v.cx) * v.s + v.ox, Y = (y) => v.oy - (y - v.cy) * v.s, world = (px, py) => [v.cx + (px - v.ox) / v.s, v.cy - (py - v.oy) / v.s];
   const draw = () => { queued ||= requestAnimationFrame(() => { queued = 0; if (v.w > 1) paint(); }); };
@@ -97,6 +99,7 @@ export function createMapView(canvas, land, { click }) {
     for (const r of land.W.geometry?.routes ?? []) { if (r.kind === 'rail') { trace(r.line); pen(DARK, 3, [], 'butt'); pen('#e9ece6', 1.1, [], 'butt'); } else if (r.kind === 'ropeway') { trace(r.line); pen(DARK, 2.6, [], 'butt'); pen(WARM, 1, [], 'butt'); pen(WARM, 3, [0.1, 7]); } }
     for (const t of L.trails ?? []) { trace(t.points); pen('rgba(15,19,21,0.55)', 2.6, [4, 3]); pen('#e8dcc2', 1.2, [4, 3]); }
     for (const m of L.marks ?? []) markSign(g, m.kind, X(m.x), Y(m.y), Math.min(1.4, Math.max(0.6, v.s / k * 5)) * k);   // waymarks stand in the world too
+    for (const f of shapes) { const q = signSize(v.s / k) * k; g.save(); g.translate(X(f.x), Y(f.y)); g.scale(q, q); g.lineJoin = 'round'; const p = signs[f.id] ??= new Path2D(SYMBOLS[f.id] ?? 'M-6 6L0-7L6 6Z'); g.strokeStyle = DARK; g.lineWidth = 3.4; g.stroke(p); g.fillStyle = STONE; g.fill(p, 'evenodd'); g.restore(); if (!bare) block(f.x, f.y, 7.5 * q / k); }   // so do the formations, each with its own outline: what you see is what you look for here
     if (trail?.length > 1) { trace(trail); pen(DARK, 4.4, [0.1, 6]); pen('#ffe2bd', 2.6, [0.1, 6]); }
     if (trip?.line?.length > 1) { trace(trip.line); pen(DARK, 3.6); pen(COOL, 1.5); }
     if (trip?.way?.length > 1) { trace(trip.way); pen(DARK, 5, [0.1, 6]); pen(WARM, 3.2, [0.1, 6]); }
@@ -108,6 +111,7 @@ export function createMapView(canvas, land, { click }) {
       for (const r of L.regions ?? []) { const c = r.landmark?.name === r.name ? [r.landmark.x, r.landmark.y] : centroid(r.polygon); words(r.name ?? r.id, clamp(c[0], -3500, 3500), clamp(c[1], -3800, 3800) + (r.landmark?.name === r.name ? 14 * k / v.s : 0), { size: 13, weight: 600, centre: true, space: 0.6, colour: '#fbfcf8' }); }
       for (const s of L.sites ?? []) if (trip?.to.name !== (s.name || s.id)) words(s.name || s.id, s.x, s.y);
       for (const { landmark: m } of signs) if (!named.has(m.name) && trip?.to.name !== m.name) words(m.name, m.x, m.y, { colour: '#ffd7a8' });
+      for (const f of shapes) if (trip?.to.name !== f.name) words(f.name, f.x, f.y, { size: 11, colour: STONE, gap: 9 * signSize(v.s / k) });
       if (v.s / k > 0.09) for (const p of [...(L.places ?? []), ...(L.marks ?? []).filter((q) => q.name)]) if (trip?.to.name !== p.name) words(p.name, p.x, p.y, { size: 10.5, colour: '#cfd8d6', centre: !p.kind });
     }
     if (spot) { ring(spot.x, spot.y, 5, null, DARK, 5); ring(spot.x, spot.y, 5, null, '#fff', 2.2); }

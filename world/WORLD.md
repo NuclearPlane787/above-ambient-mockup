@@ -1,4 +1,4 @@
-# The world of Above Ambient, map v0.2.0
+# The world of Above Ambient, map v0.3.0
 
 The world is **F, Three summits** (`world/layouts/f.json`). Three high places stand apart: an ice mountain in the north-east, a dead volcano in the south-west and a tableland split by a gorge in the east. Low country winds between them, and there is sea on three sides. You start shut in a snow valley in the north-west and come out through one gap. From there several ways lead everywhere, and no place is the middle.
 
@@ -138,9 +138,81 @@ Twenty-one kinds, eight of them full sets of art. The other thirteen lie between
 
 Two kinds meet along 385 km of borders. Nowhere on open ground do two full sets touch: an in-between kind, a cliff, ice or water always lies between them. `tests/biomes.test.mjs` measures it.
 
+## Formations
+
+Fifty-one natural structures between the waymarks and the mountains, one of a kind each, so that you know exactly where you are without the map. Nearly all of them look different from the front and from the side, so they also tell you which way you are facing. On both maps each is drawn as its own outline from the front: what you see is what you look for.
+
+| Formation | Region | Tall | What you see |
+|---|---|---|---|
+| The Latch | Frost Hollow | 31 m | A boulder as big as a house, wedged between two horns of rock on the rim right above the Gate. Seen from both sides of it |
+| The Tent | Frost Hollow | 35 m | Two slabs leaning on each other on a bench above the East Stream. You can walk through between them |
+| The Quarters | Frost Hollow | 29 m | One round boulder, burst by frost into four. Two snowy lanes cross inside it |
+| The Anvil | Frost Hollow | 30 m | A flat block on a thin foot at the edge of Station Tarn. The first thing you learn from the station |
+| The Frozen Fall | Frost Hollow | 112 m | A waterfall frozen down the whole east wall, pale blue, ending in a cone of ice |
+| The Eyelet | Frost Hollow | 46 m | A thin fin on the rim above the Steelworks flat with one round hole. You see sky through it |
+| The Comb | Frost Hollow | 41 m | Seven thin slabs in a row on the south rim, one of them snapped off |
+| The Beak | Frost Hollow | 55 m | A horn that bends over at the top, on the south-west corner of the walls |
+| The Fringe | Frost Hollow | 48 m | A shelf in the north wall with a frozen pond, and a curtain of icicles up to 36 m long under it |
+| The Stopper | Frost Hollow | 33 m | A round plug of rock, wider at its flat top than at its foot, with straight ribs all round. Alone on the valley floor |
+| The Blade | Between regions | 63 m | A single wall of dark rock, 10 m thick, running south to north and rising to a point. From the side a wall, from its end a needle |
+| The Crown | The White Mountain | 31 m | Eleven pointed slabs in a ring on a bare hill, tipped outwards, left by the ice |
+| The Prow | Bleakmoor | 55 m | A cliff like the bow of a ship, leaning out over Calving Bay |
+| The Blue Door | The White Mountain | 37 m | The mouth of an ice cave where The Step ends, blue inside, with a river coming out. You can walk 50 m in |
+| The Horns | The White Mountain | 52 m | Two curved horns of black rock facing each other across a gap |
+| The Island | The White Mountain | 58 m | A black pyramid standing in the ice, with a trench blown clear all round it |
+| The Fold | The White Mountain | 94 m | A cliff of black and white layers bent into one great S |
+| The Seven Drums | The White Mountain | 24 m | A fallen column of stone, broken into seven round pieces that lie in a line |
+| The Egg | The Larches | 36 m | A round boulder balanced on a thin neck, on top of a bare dome |
+| The Hood | The Larches | 35 m | A slab that curls over like a hood. Twenty people could shelter under it |
+| The Cleft | The Larches | 50 m | A granite dome cut from top to bottom by a slot 6 m wide: a slice of it stands by itself beside the beck. You can walk through it |
+| The Whistle | The Larches | 31 m | A sea cave whose roof fell in: a cone of rock on the shore, open to the sky, with one tall horn left on its rim |
+| The Giant Steps | Between regions | 58 m | A block of granite split in two: on each side of the gap ledges taller than you climb away from it, and a tooth stands on the higher half. You can walk up through the gap |
+| Amber Fall | The Larches | 42 m | A horseshoe of orange rock standing on its two ends above Amber Race. A spring falls free through the middle of it, and you can walk behind the water |
+| The Oldest | The Larches | 48 m | One larch with three trunks, far taller than any other tree |
+| The Honeycomb | Saltgrass | 44 m | A red sandstone dome hollowed out by the wind: a thin crust full of holes, standing on legs. You can walk through it |
+| The White Steps | Saltgrass | 55 m | White terraces going down the hillside towards Brackwater, each with a raised rim and a dry basin behind it |
+| The Black Wave | Saltgrass | 29 m | The front of the old lava, stopped in the middle of breaking |
+| The Gnomon | Saltgrass | 61 m | One thin needle alone in flat grass. Its shadow goes round like the hand of a clock |
+| The Sleeper | Saltgrass | 41 m | A ridge like somebody lying on their back: forehead, nose and chin, chest and knees |
+| The Organ | Cinder Country | 51 m | A curved wall of six-sided columns that spread like a fan: tall in the middle, short and leaning far out at the ends, above the river |
+| The Trunk | Between regions | 39 m | A sea arch with one thick leg bent into the surf |
+| The Chimneys | Between regions | 43 m | Three hollow cones side by side, small, middle and tall. All three smoke |
+| The Throat | Between regions | 25 m | A tunnel the lava left, tall enough for a train. Halfway along it has burst, and the two broken ends of its roof almost touch |
+| The Plates | Between regions | 43 m | A stack of thin limestone plates, like dishes piled up badly |
+| The Weeping Wall | Between regions | 43 m | A mossy cliff with a dozen thin waterfalls side by side |
+| The Flowerpot | Between regions | 42 m | A pillar, narrow at the foot, with a small wood growing on its top |
+| The Bridge | The Knuckles | 42 m | A limestone bridge over a dry gorge. You can walk over it, and under it |
+| The Stone Wood | The Knuckles | 34 m | A thicket of grey stone blades with paths between them |
+| The Council | Windpan | 30 m | Eight hoodoos with flat hats in a half circle, facing one that stands alone |
+| The Window | Windpan | 64 m | A square hole through the north rim. From below you see the sky in it |
+| The Bolt | Windpan | 70 m | A crooked pillar of split blocks, standing 5 m off the rim like a stroke of lightning |
+| The Table | Between regions | 41 m | A flat rock lying across two others at the foot of the south wall. The path through The Cut goes under it |
+| The Great Dune | Long Strand | 44 m | One dune with a sharp crest shaped like an S and three points of different heights round a bowl the wind blew out |
+| The Black Sails | Long Strand | 40 m | Three thin upright blades of basalt on the beach |
+| The Bear | Long Strand | 50 m | A headland like a bear lying down, its head up, looking out to sea |
+| The Kneeler | Long Strand | 32 m | A lone stack on dry land, bent over at the middle, like somebody on their knees |
+| The Causeway | Long Strand | 28 m | Twelve six-sided black columns that walk out into the sea, each a little lower than the last |
+| The Marbles | The Larches | 26 m | Five round stones on a ledge, from a big one to a small one, as if they had rolled there |
+| The Crane | Between regions | 37 m | A pillar with one long arm of rock sticking out to the side |
+| The Lantern | Windpan | 38 m | A hollow pillar on the edge of The Cut with two windows in a line. Seen from the Cleanroom, the rising sun burns in it like a flame |
+
+**How they are made.** Each shape is a small function in `src/formations/` that says how far a point is from the rock. `node tools/formations.mjs` turns it into triangles on the real land, so its foot follows the slope, and writes `world/export/formations/<id>.glb`. The walk loads the same files. The Sleeper, The Bear, The Great Dune and The White Steps have no mesh: they are part of `height.png`.
+
+**What a file holds.** Metres, y up, the foot at the origin, its front looking along −z, not turned. `COLOR_0` is the rock's colour, linear, with the strength of its layers in place of alpha. `_MORE` is four bytes for the walk's own shader: which kind of rock, how much sky the corner sees, and its height above the foot in decimetres + 1000 as two bytes. Other programs skip it. At most 9,000 triangles and 400 KB each, 12 MB together.
+
+**Where they stand** is in `world.json` under `formations`: x and y on the map, `z` (the foot's height above the sea), `yaw_deg` (the compass bearing the front looks to), height, width and the file.
+
+**Into Unreal, not tried in Unreal:**
+
+1. Import the landscape first (below), then all the `.glb` files at once with the usual import dialog. The importer turns glTF's metres into centimetres and its y-up axes into Unreal's: x stays X, z becomes Y, y becomes Z.
+2. Place each one at X = x × 100, Y = −y × 100, Z = z × 100, scale 1, with its Yaw set to `yaw_deg`. A test: The Anvil's long horn then points the same way as in the walk.
+3. In its material, plug the vertex colour into the base colour. The numbers are linear, so no gamma step belongs in between.
+4. Set its collision to *Use Complex Collision As Simple*: many have a way through or under them that a simple box would close.
+5. If you move one, make its mesh again (`tools/formations.mjs`): its foot is cut for the slope it stands on.
+
 ## The checks
 
-All fifteen pass in the planner, and nineteen of nineteen in `tests/verify-export.mjs`, which reads only the exported files and shares no code with the planner. The new ones, with this map's numbers:
+All sixteen pass in the planner, and twenty-one of twenty-one in `tests/verify-export.mjs`, which reads only the exported files and shares no code with the planner. The ones since v0.2.0, with this map's numbers:
 
 | Check | Limit | Three summits |
 |---|---|---|
@@ -151,6 +223,7 @@ All fifteen pass in the planner, and nineteen of nineteen in `tests/verify-expor
 | Sites for each of Eras 4 to 6, within 8 km on foot | 2 | 2, 3 and 2 |
 | Every Era 4 and 5 site near a sink that is big enough | 1.5 km | all five |
 | Mean temperature along a line between sites | 5 °C in 100 m | 4.4 °C, at the gate |
+| Land you can walk to that says exactly where you are: something one of a kind in view within 600 m, and a second one anywhere | 80%, and 85% in Frost Hollow | 81.5% and 91.9% |
 
 The busiest squares are south of the Larch works, where the ways from the gate split for the east, and the narrow plain under the tableland's south end. The tightest border is the start valley's south wall, where one of 80 short lines across all borders finds a spot of 5.3 °C.
 
@@ -188,4 +261,4 @@ The busiest squares are south of the Larch works, where the ways from the gate s
 4. **Layers.** `layers/` holds one 8-bit mask for each kind of country, the same size and orientation. At every point they add up to 255. Make a landscape material with one weight-blended layer for each kind you want, named like the files, and pick the mask for each layer in the import dialog. For fewer layers, start with the eight full sets and add an in-between kind's mask to the neighbour it borrows from first.
 5. **One picture instead:** `biomes.png` holds an index for each point, listed under `biomes` in `world.json`, for a material that reads one texture.
 6. **Climate.** `climate.png` is the mean temperature on the ground, 505 x 505, 16-bit, −40 to 40 °C.
-7. **The rest is in `world.json`:** sites, deposits, routes with the height of the track (`profile`), rivers as lines with surface and width, lakes, waymarks and place names. The ground is already cut to a shelf under each railway. River and lake beds are in the heights.
+7. **The rest is in `world.json`:** sites, deposits, routes with the height of the track (`profile`), rivers as lines with surface and width, lakes, waymarks, place names and the formations (their own chapter above). The ground is already cut to a shelf under each railway. River and lake beds are in the heights.

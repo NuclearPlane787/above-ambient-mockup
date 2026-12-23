@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from '../../flight-sim/tests/pw.mjs';
+import { MAP_VERSION } from '../src/constants.js';
 
 const URL_ = process.env.PLANNER_URL ?? 'http://localhost:8016/games/above-ambient/', dir = process.argv[2];
 if (dir) mkdirSync(dir, { recursive: true });
@@ -24,9 +25,9 @@ try {
   const site = (id) => page.evaluate((id) => { const s = AA.D.layout.sites.find((q) => q.id === id); return [s.x, s.y]; }, id);
   const view = () => page.evaluate(() => ({ ...AA.map.view })), settle = () => page.waitForTimeout(350);
 
-  await step('opens with the full world and all fifteen checks, all passing', async () => {
+  await step('opens with the full world and all sixteen checks, all passing', async () => {
     await open(); const r = await page.evaluate(() => ({ step: AA.D.world.step, checks: AA.checks.checks.map((c) => c.id), ok: AA.checks.checks.filter((c) => !c.ok).map((c) => c.id) }));
-    assert.equal(r.step, 4); assert.equal(await page.evaluate(() => AA.state.layoutId), await page.evaluate(() => AA.app.index.find((l) => l.chosen).id)); assert.deepEqual(r.checks, ['reach', 'order', 'flat', 'rail', 'sink', 'airfield', 'early', 'deposits', 'rivers', 'places', 'empty', 'hub', 'choice', 'sinks', 'borders']); assert.deepEqual(r.ok, []); await shot('1-open');
+    assert.equal(r.step, 4); assert.equal(await page.evaluate(() => AA.state.layoutId), await page.evaluate(() => AA.app.index.find((l) => l.chosen).id)); assert.deepEqual(r.checks, ['reach', 'order', 'flat', 'rail', 'sink', 'airfield', 'early', 'deposits', 'rivers', 'places', 'empty', 'hub', 'choice', 'sinks', 'borders', 'pinpoint']); assert.deepEqual(r.ok, []); await shot('1-open');
   });
   await step('every layer switches, both ways, from the panel', async () => {
     for (const id of await page.evaluate(() => Object.keys(AA.state.layers))) {
@@ -95,9 +96,11 @@ try {
     await page.keyboard.press('Delete'); assert.equal((await pts()).length, n);
     await page.fill('#item table input >> nth=2', '555'); await page.keyboard.press('Tab'); assert.equal((await pts())[0][2], 555);
   });
-  await step('every kind can be added and deleted', async () => {
+  await step('every kind can be added and deleted; a formation, whose shape is made in code, only taken away and brought back', async () => {
     for (const kind of await page.locator('#edit-kind option').evaluateAll((o) => o.map((q) => q.value).slice(1))) {
-      await page.selectOption('#edit-kind', kind); const count = () => page.evaluate((k) => AA.D.layout[k].length, kind), n = await count(); await page.click('#add');
+      await page.selectOption('#edit-kind', kind); const count = () => page.evaluate((k) => AA.D.layout[k].length, kind), n = await count();
+      if (await page.locator('#add').isDisabled()) { assert.equal(kind, 'formations'); assert.match(await page.getAttribute('#add', 'title'), /made in code/); await page.selectOption('#edit-item', '0'); await page.focus('#map'); await page.keyboard.press('Delete'); assert.equal(await count(), n - 1); await page.keyboard.press('Meta+z'); assert.equal(await count(), n); continue; }
+      await page.click('#add');
       const spots = [[-300, -300], [500, -200], [300, 500]]; for (const s of spots) { await page.mouse.click(...await at(...s)); if (!await page.evaluate(() => AA.app.editor.adding)) break; }
       if (await page.evaluate(() => AA.app.editor.adding)) await page.click('#add-done');
       assert.equal(await count(), n + 1, kind); assert.ok(await page.locator('#item').count(), kind); await page.focus('#map'); await page.evaluate(() => { delete AA.app.editor.sel.v; }); await page.keyboard.press('Delete'); assert.equal(await count(), n, kind);
@@ -112,7 +115,7 @@ try {
   });
   await step('a working copy of an older map, one that can\'t be read and one of a map that is gone: each says so', async () => {
     const KEY = 'gamedump:above-ambient:autosave', put = (f) => page.evaluate(([k, f]) => { const s = JSON.parse(localStorage.getItem(k)), l = structuredClone(AA.D.layout); const v = (0, eval)(`(${f})`)({ base: 'f', name: null, layout: l, made: s.made }); addEventListener('pagehide', () => localStorage.setItem(k, JSON.stringify(v))); }, [KEY, f.toString()]), notice = () => page.evaluate(() => document.getElementById('notice')?.textContent ?? ''), kept = await page.evaluate((k) => localStorage.getItem(k), KEY);
-    await put((v) => { delete v.made; return v; }); await open(); assert.match(await notice(), /older map, from before v0\.2\.0\. Back to shipped shows/); await page.click('#shipped'); await page.waitForFunction(() => !AA.state.edited); assert.equal(await notice(), '');
+    await put((v) => { v.made = '0.2.0'; return v; }); await open(); assert.ok((await notice()).includes(`older map, from before v${MAP_VERSION}. Back to shipped shows`), await notice()); await page.click('#shipped'); await page.waitForFunction(() => !AA.state.edited); assert.equal(await notice(), '');
     await put((v) => { v.base = 'a'; delete v.made; return v; }); await open(); assert.equal(await page.evaluate(() => { const s = document.getElementById('layout'); return s.options[s.selectedIndex].textContent; }), 'An older draft'); assert.equal(await page.locator('#shipped').count(), 0);
     await put((v) => { v.layout.features.push({ id: 'x', kind: 'flow' }); return v; }); await open(); assert.match(await notice(), /could not be opened: "features" item \d+ \(x\) needs at least 2 "points"/); assert.equal(await page.evaluate(() => AA.state.edited), false); assert.ok(await page.evaluate(() => localStorage.getItem('gamedump:above-ambient:autosave-unread')));
     await page.evaluate(([k, v]) => { localStorage.removeItem('gamedump:above-ambient:autosave-unread'); addEventListener('pagehide', () => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }, [KEY, kept]); await open();

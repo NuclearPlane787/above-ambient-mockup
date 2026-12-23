@@ -8,7 +8,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { hash } from '../gen/noise.js';
 import { BIOMES, TREES } from '../colour.js';
 import { KINDS } from './cover.js';
-import { CAST_N, CAST_NEAR_M, CAST_FAR_M, CAST_HALF_M } from './light.js';
+import { CAST_N, CAST_NEAR_M, CAST_FAR_M, CAST_HALF_M, BUILT_GLSL } from './light.js';
 import { TREE_CELL_M, TREE_KINDS, STEM, HEIGHT_M, PLANT_TILE_M, PLANT_SHAPES, SHAPE_ROW, RANKS, rowOf } from './scatter.js';
 import { toHalf } from './shade.js';
 
@@ -113,8 +113,9 @@ const AXES = `vec3 X = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]
 // A tree is two flat pieces that face the sun: one over its crown, one along its trunk. Where the light enters the crown and where it
 // leaves it is worked out for each texel, so it needs no more triangles than that.
 // A solid thing (thickness 99) goes with its distance as clutter.js lets it go (reachOf), or its shadow would be left lying there alone.
-const TREE_V = `uniform float uTexel; uniform vec3 uEye; attribute vec4 aA, aB, aC, aD; varying vec3 vP; flat varying vec3 vS; flat varying vec4 vA, vB, vC, vD; flat varying float vWood; varying vec2 vQ;
+const TREE_V = `${BUILT_GLSL}uniform float uTexel; uniform vec3 uEye; attribute vec4 aA, aB, aC, aD; varying vec3 vP; flat varying vec3 vS; flat varying vec4 vA, vB, vC, vD; flat varying float vWood; varying vec2 vQ;
 void main() {
+  if (aaBuilt(aA.xyz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 B = aB; if (aD.x > 50.0) { float reach = clamp(100.0 + aB.z * 100.0, 150.0, ${GONE_M}.0); B.xz *= 1.0 - smoothstep(0.75 * reach, 0.97 * reach, distance(aA.xyz, uEye)); }
   if (uTexel > 0.2 && aD.x < 50.0 && B.y > 0.0) B.y *= 0.35;   /* in the far map a crown reaches nearly to the ground: from there a round blob with a thread to the foot looks like a tree in the air */
   ${AXES} vec3 axis = vec3(aC.x, 1.0, aC.y); float tall = 0.5 * (B.z - B.y), c = sqrt(1.0 - S.y * S.y); vA = aA; vB = B; vC = aC; vD = aD; vS = S; vWood = position.z;
@@ -166,7 +167,7 @@ export function create(ctx) {
   const { light, land, renderer, bus } = ctx, U = light.U, scatter = ctx.parts.plants?.scatter ?? null, clutter = ctx.parts.clutter?.casters ? ctx.parts.clutter : null, gone = [], N = CAST_N;
   const target = new THREE.WebGLArrayRenderTarget(N, N, MAPS.length, { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true, stencilBuffer: false }); gone.push(target);
   const gapTex = new THREE.DataTexture(gapPicture(), 256, 256, THREE.RedFormat, THREE.UnsignedByteType); gapTex.wrapS = gapTex.wrapT = THREE.RepeatWrapping; gapTex.magFilter = THREE.LinearFilter; gapTex.minFilter = THREE.LinearMipmapLinearFilter; gapTex.generateMipmaps = true; gapTex.unpackAlignment = 1; gapTex.needsUpdate = true; gone.push(gapTex);
-  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), shared = { uGaps: { value: gapTex }, uLow: { value: 0 }, uDeep: { value: 1 }, uTexel: { value: 0.1 }, uEye: { value: new THREE.Vector3() } }; scene.matrixWorldAutoUpdate = false; eye.matrixAutoUpdate = false; eye.matrixWorldAutoUpdate = false;
+  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), shared = { uGaps: { value: gapTex }, uLow: { value: 0 }, uDeep: { value: 1 }, uTexel: { value: 0.1 }, uEye: { value: new THREE.Vector3() }, uBuilt: U.uBuilt, uBuiltAt: U.uBuiltAt }; scene.matrixWorldAutoUpdate = false; eye.matrixAutoUpdate = false; eye.matrixWorldAutoUpdate = false;
   const material = (vertexShader, fragmentShader, own = {}, defines = {}) => { const m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, blending: THREE.NoBlending, defines, uniforms: { ...shared, ...own } }); gone.push(m); return m; };
   const treeMat = material(TREE_V, TREE_F), blockMat = material(MESH_V, MESH_F, { uPush: { value: 0.12 } }), add = (g, m) => { const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; scene.add(q); return q; };
 
@@ -196,10 +197,10 @@ export function create(ctx) {
 
   // WAYMARKS (their far shapes, once marks.js has them) AND BUILDINGS (their own shapes, shared)
   const others = new Map(); let shapes = 0;
-  const arrived = () => { let c = 0; for (const o of ctx.parts.marks?.list ?? []) if (o.solid) c++; return c; };
+  const standing = () => [...(ctx.parts.marks?.list ?? []), ...(ctx.parts.formations?.list ?? [])], arrived = () => { let c = 0; for (const o of standing()) if (o.solid) c++; return c; };   // the formations (src/formations/view.js) come the same way, with the very mesh you see
   function gather(x, z) {
     shapes = arrived();
-    for (const o of ctx.parts.marks?.list ?? []) if (o.solid && !others.has(o)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(o.solid.position, 3)); g.setAttribute('aU', new THREE.BufferAttribute(o.solid.aU, 2)); g.setIndex(new THREE.BufferAttribute(o.solid.index, 1)); g.computeBoundingSphere(); others.set(o, { mesh: add(g, material(MESH_V, MESH_F, { uPush: { value: 0.08 + 0.04 * o.size } }, { MARK: 1 })), own: g, x: o.x, z: -o.y, r: o.reach ?? o.size }); }
+    for (const o of standing()) if (o.solid && !others.has(o)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(o.solid.position, 3)); g.setAttribute('aU', new THREE.BufferAttribute(o.solid.aU, 2)); g.setIndex(new THREE.BufferAttribute(o.solid.index, 1)); g.computeBoundingSphere(); others.set(o, { mesh: add(g, material(MESH_V, MESH_F, { uPush: { value: o.push ?? 0.08 + 0.04 * o.size } }, { MARK: 1 })), own: g, x: o.x, z: -o.y, r: o.reach ?? o.size }); }
     for (const m of ctx.parts.blocks?.meshes ?? []) if (!others.has(m)) { const s = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere), q = add(m.geometry, blockMat); m.updateMatrixWorld(); q.matrixWorld.copy(m.matrixWorld); others.set(m, { mesh: q, own: null, x: s.center.x + m.position.x, z: s.center.z + m.position.z, r: s.radius }); }
     for (const q of others.values()) q.mesh.visible = Math.hypot(q.x - x, q.z - z) < q.r + CAST_HALF_M[1] * RISE[level][1] + 175;
   }

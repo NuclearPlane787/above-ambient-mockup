@@ -2,7 +2,7 @@
 // way so far ('walk-log'). Saved data can be old or broken: everything is read back piece by piece, and a bad piece is left out.
 import * as files from '../ui/saves.js';
 import { KEEP, thin } from './trips.js';
-import { KEEP_GUESSES } from './guess.js';
+import { KEEP_GUESSES, FORMATIONS } from './guess.js';
 
 export const WALK = 'walk', LOG = 'walk-log', EVERY_S = 3, LOG_S = 30, TRAIL_POINTS = 3000, OTHERS = 6;   // the last 30 km, a point every 10 m; what is kept for so many other maps
 const num = Number.isFinite, obj = (o) => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, list = (a) => Array.isArray(a) ? a : [], hundredth = (v) => Math.round(v * 100) / 100;
@@ -29,7 +29,7 @@ export function readTrip(raw) {
 }
 // A trip that was still going when the page went away: the same fields, and where it had come to
 export function readNow(raw) { const r = readTrip(raw), a = obj(obj(raw).at); return r && num(a.x) && num(a.y) && num(a.z) ? { ...r, end: null, line: null, at: { x: a.x, y: a.y, z: a.z, riding: false } } : null; }
-export function readGuess(raw) { const o = obj(raw); return text(o.region) && [o.x, o.y, o.gx, o.gy, o.m, o.s].every(num) && o.m >= 0 ? { map: text(o.map), region: o.region, x: o.x, y: o.y, gx: o.gx, gy: o.gy, m: o.m, s: least0(o.s), when: least0(o.when) } : null; }
+export function readGuess(raw) { const o = obj(raw); return text(o.region) && [o.x, o.y, o.gx, o.gy, o.m, o.s].every(num) && o.m >= 0 ? { map: text(o.map), region: o.region, x: o.x, y: o.y, gx: o.gx, gy: o.gy, m: o.m, s: least0(o.s), when: least0(o.when), ...(o.set === FORMATIONS && { set: FORMATIONS }) } : null; }   // set: with the formations; v0.2.0's results have none and stay as they are
 export function readLog(raw, id) {
   const o = obj(raw), t = obj(o.trail), same = (t.map ?? null) === (id ?? null), kept = obj(obj(o.others)[id]); let now = readNow(o.now); if (now?.map !== id) now = readNow(kept.now);
   return { now: now?.map === id ? now : null, trips: list(o.trips).map(readTrip).filter(Boolean).slice(0, KEEP), guesses: list(o.guesses).map(readGuess).filter(Boolean).slice(-KEEP_GUESSES), trail: list(same ? t.way : kept.way).map(point).slice(-TRAIL_POINTS) };

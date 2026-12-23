@@ -22,6 +22,10 @@
 //  * borders: the spread of temperatures inside any 100 m of the line. A cliff excuses the 100 m that touch its face, as
 //    far as the ground there is in truth too steep to walk; ice, the 100 m that hold the edge itself. A region without a
 //    main site is judged at its first site, or else at its middle.
+//  * one of a kind: the regions' landmarks, the formations, and a waymark called "The ..." whose kind no other such one has.
+//    In view: from 1.7 m above the middle of a 32 m square, at least 2 degrees of it above its foot stand clear of all land
+//    between; the land it is made of itself doesn't count as between. Trees are left out;
+//  * a formation's mesh has to be a sound glTF file, to stand where the file says, and to have the size it says.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,6 +52,9 @@ const SQUARE = 400, SPOTS = 150, MOST_THROUGH = 0.3, SEEDS = [31, 4517, 880301];
 const CHOICE = { 4: [400, 400], 5: [300, 300], 6: [100, 100] }, ON_FOOT = 8000;       // eras that must have two sites, and their size
 const LAKE_W_M2 = 200, RIVER_MW = 21, SINK_NEAR = 1500, LOAD_MW = { 4: 40, 5: 200 };  // the loads are the brief's placeholders
 const MOST_C = 5, PER_M = 100;                                                        // no sudden borders
+// v0.3.0, from briefs/V0-3-0.md, part 1
+const NEAR = 600, CLEAR = 2, EYE = 1.7, STAND = 32, EXACT = 0.8, EXACT_HOME = 0.85;   // knowing exactly where you are
+const FILE_KB = 400, FILES_MB = 12;                                                   // the formations' meshes
 
 // ---- reading ----
 // A plain grey PNG of 8 or 16 bits a pixel. `values` has one number a pixel, first row first.
@@ -381,6 +388,39 @@ function searcher({ cells, first, to, len, least, most }) {
     }
     return { dist, prev };
   };
+}
+
+// ---- v0.3.0: the formations' meshes, and what is in view ----
+// A .glb by the standard's own words: two chunks, both a multiple of 4 bytes long, triangles, the box of the places in its accessor. -> { P, N, I } and what's wrong
+function readMesh(b) {
+  const wrong = [], u32 = (i) => b.readUInt32LE(i); if (b.length < 28 || b.toString('latin1', 0, 4) !== 'glTF' || u32(4) !== 2) return { wrong: ['not a glTF 2.0 file'] };
+  if (u32(8) !== b.length) return { wrong: [`says ${u32(8)} bytes and has ${b.length}`] }; const jl = u32(12); if (jl % 4 || 28 + jl > b.length || b.toString('latin1', 16, 20) !== 'JSON') return { wrong: ['its first chunk is no JSON'] };      // cut short or mixed up: nothing after that can be trusted
+  const j = JSON.parse(b.toString('utf8', 20, 20 + jl)), at = 20 + jl, bl = u32(at); if (bl % 4 || b.toString('latin1', at + 4, at + 7) !== 'BIN' || at + 8 + bl !== b.length) return { wrong: ['its second chunk is no data'] };
+  if (j.asset?.version !== '2.0') wrong.push('no asset version'); const prim = j.meshes?.[0]?.primitives?.[0]; if (!prim || (prim.mode ?? 4) !== 4) return { wrong: [...wrong, 'no triangles'] };
+  const read = (k, what) => {
+    const a = j.accessors[k], v = j.bufferViews[a.bufferView], size = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[a.componentType], wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type], from = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), one = { 1: 'readUInt8', 2: 'readUInt16LE', 4: a.componentType === 5126 ? 'readFloatLE' : 'readUInt32LE' }[size];
+    if (from % size || from % 4 && what !== 'indices') wrong.push(`${what} is out of line`); if (from + a.count * wide * size > bl || v.byteLength < a.count * wide * size) { wrong.push(`${what} runs past the end`); return []; } const o = new Float64Array(a.count * wide), s = a.normalized ? 2 ** (8 * size) - 1 : 1; for (let i = 0; i < o.length; i++) o[i] = b[one](at + 8 + from + i * size) / s; return Object.assign(o, { a });
+  };
+  const { POSITION, NORMAL, COLOR_0 } = prim.attributes, P = read(POSITION, 'POSITION'), N = read(NORMAL, 'NORMAL'), I = read(prim.indices, 'indices'), C = COLOR_0 === undefined ? [] : read(COLOR_0, 'COLOR_0'), n = P.length / 3;
+  for (let k = 0; k < 3; k++) { let lo = Infinity, hi = -Infinity; for (let i = k; i < P.length; i += 3) { if (P[i] < lo) lo = P[i]; if (P[i] > hi) hi = P[i]; } if (P.a.min?.[k] !== lo || P.a.max?.[k] !== hi) wrong.push(`POSITION's box is off along ${'xyz'[k]}`); }
+  if (N.length !== P.length || C.length !== n * 4) wrong.push('not every corner has a normal and a colour'); if (I.some((i) => i >= n) || I.length % 3) wrong.push('a triangle names a corner that is not there'); let bent = 0; for (let i = 0; i < N.length; i += 3) if (Math.abs(hyp(N[i], N[i + 1], N[i + 2]) - 1) > 0.005) bent++; if (bent) wrong.push(`${bent} normals are not 1 long`);
+  return { P, N, I, wrong };
+}
+// From a mesh's own axes (u to its right, v behind it) to the map: its front looks to yaw_deg
+const onMap = (f) => { const a = f.yaw_deg * Math.PI / 180; return (u, v) => [f.x + u * Math.cos(a) - v * Math.sin(a), f.y - u * Math.sin(a) - v * Math.cos(a)]; };
+// Everything there is one of, from the file: where, how high its foot and its top are, how far round its middle the land is its own
+function oneEach(g, json) {
+  const land = (x, y) => Math.max(0, g.ground(x, y)), hem = (x, y, r) => { const z = []; for (let a = 0; a < 360; a += 10) z.push(land(x + r * Math.sin(a * Math.PI / 180), y + r * Math.cos(a * Math.PI / 180))); return z.sort((a, b) => a - b)[18]; };
+  const named = (json.waymarks ?? []).filter((w) => /^The /.test(w.name) && json.waymarks.filter((o) => o.name === w.name).length === 1), kinds = (json.waymarks ?? []).map((w) => w.kind);   // every waymark's, not only the named ones': a name doesn't make a larch one of a kind
+  const hill = (name, x, y, top, r) => ({ name, x, y, top, r, foot: hem(x, y, r) });
+  return [...json.regions.map(({ landmark_at: l }) => { const s = json.features?.find((f) => f.id === l.feature); return hill(l.name, l.x, l.y, l.top_m ?? l.z, !s ? 60 : s.kind === 'cone' ? 0.85 * s.r : s.w ?? Math.min(s.r, 160)); }),
+    ...(json.formations ?? []).map((f) => (f.file ? { name: f.name, x: f.x, y: f.y, foot: f.z, top: f.z + f.height_m, r: Math.min(40, f.width_m / 2) } : { ...hill(f.name, f.x, f.y, f.z + f.height_m, f.width_m / 2), r: Math.min(40, f.width_m / 2) })),
+    ...named.filter((w) => kinds.filter((k) => k === w.kind).length === 1).map((w) => ({ name: w.name, x: w.x, y: w.y, foot: w.z, top: w.z + w.height_m, r: 3 }))];
+}
+// How many degrees of a thing an eye at (x, y, e) sees over the land between: from sample to sample along the line, the steepest one hides what is below it
+function degreesSeen(g, x, y, e, t) {
+  const d = hyp(t.x - x, t.y - y); if (d <= t.r + 4) return 90; const deg = (z, s) => Math.atan2(z - e, s) * 57.29577951, top = deg(t.top, d); let low = deg(t.foot, d); if (top - low < CLEAR) return 0;
+  const n = Math.floor((d - t.r) / 5), ux = (t.x - x) / d, uy = (t.y - y) / d; for (let k = 1; k <= n; k++) { const s = k * 5, i = g.cell(x + ux * s, y + uy * s), a = deg(Math.max(0, g.top(i)), s); if (a > low) { low = a; if (top - low < CLEAR) return 0; } } return top - low;
 }
 
 // ---- the checks ----
@@ -855,6 +895,43 @@ export function verify(json, pngBytes, { anySize = false, files = null, allowMis
     if (!p) return; const count = new Float64Array(256); for (const v of p.values) count[v]++;   // two layers with their names swapped would still add up
     const wrong = own.filter((b, k) => count[b.index] && mean.some((s, q) => q !== k && s[b.index] > mean[k][b.index])).map((b) => `where biomes.png says ${b.id}, ${own[mean.reduce((x, s, q) => s[b.index] > mean[x][b.index] ? q : x, 0)].id} is the stronger layer`);
     item(!wrong.length, wrong.length ? wrong.join('; ') : 'each layer is the strongest one where biomes.png has its kind');
+  });
+
+  check('formations', 'Formations: one of a kind, sound files, nothing in the way', (item, note, absent) => {
+    grounded(); const F = json.formations; if (!F) { absent('"formations" in world.json'); return; }
+    const gaps = [], names = new Map(); for (const f of F) { for (const k of 'id name region x y z yaw_deg height_m width_m made what'.split(' ')) if (f[k] === undefined || Number.isNaN(f[k])) gaps.push(`${f.id}.${k}`); if (/mesh/.test(f.made) !== !!f.file) gaps.push(`${f.id}: made as ${f.made}, file ${f.file}`); }
+    for (const o of [...F, ...json.regions.map((r) => r.landmark_at), ...(json.places ?? [])]) names.set(o.name, (names.get(o.name) ?? 0) + 1); const twice = [...names].filter(([, v]) => v > 1).map(([k]) => k); if (new Set(F.map((f) => f.id)).size !== F.length) gaps.push('two with one id');
+    item(!gaps.length, gaps.length ? `missing or wrong: ${gaps.join(', ')}` : `${F.length} formations, every field there; ${F.filter((f) => f.file).length} have a mesh, ${F.filter((f) => !f.file).length} are all land`); item(!twice.length, twice.length ? `two things are called ${twice.join(', ')}` : 'no name stands for two things');
+    const bad = [], loose = [], size = []; let bytes = 0, most = 0, there = 0; for (const f of F.filter((q) => q.file)) {
+      const b = files.read(f.file); if (!b) { bad.push(`${f.file} isn't there`); continue; } there++; bytes += b.length; most = Math.max(most, b.length); if (b.length > FILE_KB * 1e3) bad.push(`${f.file} has ${Math.round(b.length / 1e3)} KB`);
+      const q = readMesh(b); if (q.wrong.length) { bad.push(`${f.file}: ${q.wrong.join(', ')}`); if (!q.P) continue; }
+      const to = onMap(f), z0 = Math.max(0, g.ground(f.x, f.y)); if (Math.abs(z0 - f.z) > 0.1) loose.push(`${f.name} says its foot is at ${f.z} m, the land there is at ${z0.toFixed(1)}`);
+      let up = 0, left = 0, right = 0, dug = 0; for (let i = 0; i < q.P.length; i += 3) { const over = q.P[i + 1] + z0 - Math.max(0, g.ground(...to(q.P[i], q.P[i + 2]))); if (over < 0) { dug++; continue; } up = Math.max(up, q.P[i + 1]); left = Math.min(left, q.P[i]); right = Math.max(right, q.P[i]); }
+      if (!dug) loose.push(`${f.name} doesn't reach into the ground anywhere`); if (Math.abs(up - f.height_m) > Math.max(3, 0.1 * f.height_m) || Math.abs(right - left - f.width_m) > Math.max(4, 0.15 * f.width_m)) size.push(`${f.name} is ${Math.round(right - left)} m wide and ${Math.round(up)} m tall, the file says ${f.width_m} and ${f.height_m}`);
+    }
+    const strays = files.list('formations').filter((q) => q.endsWith('.glb') && !F.some((f) => f.file === `formations/${q}`)); if (strays.length) bad.push(`in the folder, but no formation's: ${strays.join(', ')}`); if (bytes > FILES_MB * 1e6) bad.push(`together ${(bytes / 1e6).toFixed(1)} MB`);
+    item(!bad.length, bad.length ? bad.join('; ') : `${there} sound .glb files, ${(bytes / 1e6).toFixed(1)} MB together (at most ${FILES_MB}), the biggest ${Math.round(most / 1e3)} KB (at most ${FILE_KB})`);
+    item(!loose.length, loose.length ? loose.join('; ') : 'every mesh stands where the file says and reaches into the ground'); item(!size.length, size.length ? size.join('; ') : 'every mesh is as wide and as tall as the file says');
+    const way = [], S = json.sites.map((s) => [s, frame(s)]), rails = json.routes.filter((r) => r.kind === 'rail'), strip = S.find(([s]) => s.id === 'runway'); for (const f of F) {
+      const to = onMap(f), w = f.width_m / 2, thick = Math.min(w, 15), P = Array.from({ length: 17 }, (_, k) => to(w * (k - 8) / 8, 0));
+      for (const r of rails) { const d = Math.min(...P.map(([x, y]) => toLine(x, y, r.points))); if (d < thick + 4) way.push(`${f.name} is ${m(d)} from the railway ${r.id}`); }
+      for (const [s, q] of S) if (P.some(([x, y]) => { const [u, v] = q.local(x, y); return hyp(Math.max(0, Math.abs(u) - q.L), Math.max(0, Math.abs(v) - q.W)) < thick; })) way.push(`${f.name} stands on the site ${s.id}`);
+      if (strip) for (const [x, y] of P) { const [u, v] = strip[1].local(x, y), d = Math.abs(u) - strip[1].L; if (d <= 0 || d > 2500 || Math.abs(v) > 150) continue; const [ex, ey] = strip[1].point(Math.sign(u) * strip[1].L, 0), over = f.z + f.height_m - g.ground(ex, ey) - d / 33; if (over > 0) { way.push(`${f.name} stands ${m(over)} into the runway's approach`); break; } }
+    }
+    item(!way.length, way.length ? way.join('; ') : "none stands on a railway, on a site or in the runway's approaches");
+  });
+
+  check('pinpoint', 'Pinpoint: you can tell exactly where you are', (item, note) => {
+    grounded(); const things = oneEach(g, json), home = json.regions.find((r) => inside(r.polygon, json.start.x, json.start.y)), all = [0, 0, 0], own = [0, 0, 0], k = Math.round(STAND / g.sp), blank = new Map();
+    for (const t of things) t.far = Math.max(t.r + 4, (t.top - t.foot) / (2 * Math.tan(CLEAR * Math.PI / 360)));      // farther off than this it is less than 2 degrees tall, whatever stands between
+    for (let r = k >> 1; r < g.n; r += k) for (let c = k >> 1; c < g.n; c += k) {
+      const i = r * g.n + c; if (g.kind[i] || !(field.dist[i] < Infinity)) continue; const x = g.X(i), y = g.Y(i), e = Math.max(0, g.top(i)) + EYE;
+      const may = things.map((t) => [t, hyp(t.x - x, t.y - y)]).filter(([t, d]) => d < t.far).sort((a, b) => a[1] - b[1]); let first = null, n = 0;
+      for (const [t, d] of may) { if (n && d > NEAR && !first) break; if (degreesSeen(g, x, y, e, t) < CLEAR) continue; n++; if (d < NEAR) first ??= t; else if (!first) break; if (first && n > 1) break; }      // nearest first: once past 600 m with nothing found there, it's settled
+      const says = !first ? 0 : n > 1 ? 2 : 1; all[says]++; if (home && inside(home.polygon, x, y)) own[says]++; if (says < 2) { const key = `${Math.round(x / 500) * 500}, ${Math.round(y / 500) * 500}`; blank.set(key, (blank.get(key) ?? 0) + 1); }
+    }
+    const line = (v, name, least) => { const n = v[0] + v[1] + v[2], s = v[2] / (n || 1); item(n && s >= least, `${name}: ${pct(s)} of ${(n * STAND * STAND / 1e6).toFixed(1)} km² (${least * 100} % at least); nothing one of a kind within ${NEAR} m in view from ${pct(v[0] / (n || 1))}, no second one from ${pct(v[1] / (n || 1))}`, { value: s, limit: least }); };
+    line(all, 'everywhere', EXACT); if (home) line(own, home.name ?? home.id, EXACT_HOME); note(`${things.length} one-of-a-kind things. Emptiest, as squares of 500 m: ${[...blank].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([q, v]) => `(${q}) ${(v * STAND * STAND / 1e6).toFixed(2)} km²`).join(', ')}`);
   });
   return { ok: checks.every((c) => c.ok), checks, walk: '16-neighbour Dijkstra on every sample, then pulled straight' };
 }

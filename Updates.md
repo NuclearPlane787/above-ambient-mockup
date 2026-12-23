@@ -1,5 +1,15 @@
 # Above Ambient (mockup): updates
 
+## v0.3.0 · 2026-12-24 · Formations to steer by, and the first evening of the game
+
+- **51 natural formations, one of a kind each.** An anvil of rock by the tarn, two slabs crossed like the poles of a tent, a boulder wedged between horns above the gate, a wave of black lava, columns that walk out into the sea. From four fifths of the land one is near enough, with a second in view, to say exactly where you are; in v0.2.0 it was a tenth. You can walk under, through and onto them, and each has its own symbol on both maps, drawn from its outline.
+- **Play.** The first era of the game on the same map, simplified: arrive at 16:30, make iron, get the workshop through a freezing night. Building on a 1 m grid with two clicks, rooms that are found by themselves, walls that store heat, machines that slow down when they are too cold or too hot, belt lines, orders from the survey, and a board that judges every night.
+- **Thermal visor (V)** and fast-forward (F). The game saves itself, keeps three named places, and has two saves to start from: the first evening, and the morning with the second furnace.
+- **"Where am I?"** keeps the results of v0.2.0 apart from the new ones.
+- **A sixteenth check, Pinpoint:** from how much of the land can you say exactly where you are?
+- **For the PC game:** `formations` in `world.json`, a mesh for each in `world/export/formations/`, and `src/play/NUMBERS.md` with what the first numbers of Era 1 should become.
+- Eras 2 and 3 are not in yet.
+
 ## v0.2.0 · 2026-12-23 · Three summits, and walking in it
 
 - **A new world: Three summits.** An ice mountain, a dead volcano and a tableland split by a gorge, with low country between them and sea on three sides. No place is the middle any more. Ten regions, 91 deposits, two or three good answers for each move from Era 4 on.

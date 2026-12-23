@@ -7,6 +7,7 @@ import { hash, noise2 } from '../gen/noise.js';
 import { markGap } from '../marks.js';
 import { builtGround } from './rides.js';
 import { stonesOf } from './rocks.js';
+import { rockGap } from '../formations/solids.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // a trunk's thickness (half, at the foot) for each metre of the tree's height: the same as `stem` in trees.js
@@ -14,7 +15,7 @@ export const STEM = { pine: 0.0155, larch: 0.0135, birch: 0.0115, leaf: 0.029 };
 export const TREE_CELL_M = 8, TREE_KINDS = Object.keys(TREES), VARIANTS = 3;
 export const PLANT_TILE_M = 20, STONE_TILE_M = 96, RANKS = 8;         // RANKS: a tile's things lie in this many shuffled groups, so far tiles can draw fewer
 // how far trees keep away from things, in metres; slope is a tangent (39 degrees); sea: how high above it they start (below lie the salt and mud flats behind the beaches)
-export const CLEAR = { sea: 0.9, slope: 0.81, site: 15, rail: 7, river: 5, water: 3, hut: 6, built: 5, trail: 0.8 };
+export const CLEAR = { sea: 0.9, slope: 0.81, site: 15, rail: 7, river: 5, water: 3, hut: 6, built: 5, trail: 0.8, rock: 4 };
 // Heights here, least and most. A wood has young trees and a few old giants among the rest; a dwarf pine is a mound to look over
 export const HEIGHT_M = { ...Object.fromEntries(TREE_KINDS.map((id) => [id, [TREES[id].h[0] * 0.5, TREES[id].h[1] * 1.1]])), dwarf: [1, 2.8], juniper: [1.3, 4.2] };
 
@@ -105,14 +106,14 @@ export function createScatter(land) {
   const trail = lineIndex((L.trails || []).filter((t) => t.points?.length > 1).map((t) => ({ line: t.points, half: (t.width_m || 1) / 2 })));   // metres to the edge of the nearest trodden path, below 0 on it
   const sites = (L.sites || []).map((s) => { const f = siteFrame(s); return { s, f, r: Math.sqrt(f.hl * f.hl + f.hw * f.hw) } }), home = sites.find((q) => q.s.id === 'station')?.s ?? L.start ?? null;
   const siteGap = (x, y) => { let best = Infinity; for (const q of sites) { const dx = x - q.s.x, dy = y - q.s.y, m = q.r + 40; if (dx * dx + dy * dy < m * m) best = Math.min(best, siteDistance(q.s, x, y, q.f)); } return best; };
-  const markOff = markGap(L.marks);                                  // metres to the nearest waymark: they stand clear of trees and stones
+  const markOff = markGap(L.marks), rockOff = rockGap(land);         // metres to the nearest waymark, and to the rock of the nearest formation: they stand clear of trees and stones
   const sample = (x, y) => clamp(Math.round((HALF_M - y) / step), 0, n - 1) * n + clamp(Math.round((x + HALF_M) / step), 0, n - 1);
   const wetNear = (x, y, d) => !!(W.waterKind[sample(x, y)] || W.waterKind[sample(x + d, y)] || W.waterKind[sample(x - d, y)] || W.waterKind[sample(x, y + d)] || W.waterKind[sample(x, y - d)]);
 
   // May a tree stand here at all? (Its country has already said it likes to.)
   function clear(x, y) {
     if (Math.abs(x) > HALF_M - 4 || Math.abs(y) > HALF_M - 4 || land.slope(x, y).tan > CLEAR.slope || land.base(x, y) < CLEAR.sea) return false;
-    if (W.ice[sample(x, y)] || wetNear(x, y, CLEAR.water) || rail(x, y) < CLEAR.rail || river(x, y) < CLEAR.river || trail(x, y) < CLEAR.trail || siteGap(x, y) < CLEAR.site || markOff(x, y) < 2.5 || standing(x, y) < CLEAR.built) return false;
+    if (W.ice[sample(x, y)] || wetNear(x, y, CLEAR.water) || rail(x, y) < CLEAR.rail || river(x, y) < CLEAR.river || trail(x, y) < CLEAR.trail || siteGap(x, y) < CLEAR.site || markOff(x, y) < 2.5 || standing(x, y) < CLEAR.built || rockOff(x, y) < CLEAR.rock) return false;
     return !(home && Math.abs(x - home.x) < CLEAR.hut + 3 && Math.abs(y - home.y) < CLEAR.hut + 3);
   }
   // The chance that one 8 m square holds a tree. A wood has glades and thin places; trees in open country stand in twos and threes.
@@ -146,7 +147,7 @@ export function createScatter(land) {
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
       const p = j * G + i, x = tx * PLANT_TILE_M + (i + 0.5) * 2, y = ty * PLANT_TILE_M + (j + 0.5) * 2, list = sets[p]; list.length = 0; let sum = 0; const turf = 1.16 * st(-0.62, -0.2, 0.7 * noise2(x / 2.7, y / 2.7, 664) + 0.5 * noise2(x / 6.3, y / 6.3, 665));   // grass leaves bare spots a step or two wide
       const add = (e, w) => { if (w <= 0 || list.length >= MOST) return; const q = e.drift ? 7.5 * st(0.26, 0.5, noise2(x / e.drift, y / e.drift, e.seed) + 0.12 * noise2(x / 2.3, y / 2.3, e.seed + 7)) : e.patch ? 2.1 * st(-0.12, 0.42, noise2(x / e.patch, y / e.patch, e.seed)) : 1; if (q <= 0) return; sum += e.per * w * q * (e.grassy ? turf : 1); cum[p * MOST + list.length] = sum; list.push(e); };
-      if (!land.inside(x, y, 1)) continue;
+      if (!land.inside(x, y, 1) || rockOff(x, y, true) < -0.9) continue;   // nothing grows inside a formation
       const w = land.water(x, y), k = land.kind(x, y), hill = land.slope(x, y), s = hill.tan, z = land.height(x, y), snow = k.snow, dry = 1 - k.rock, poor = (k.id === 'cinder' ? 1 : BARE[k.geology] ?? 1) * dry * st(1.15, 0.7, s) * (z < 0.9 && s < 0.1 ? 0.15 : 1), T = clamp(k.trees * 1.1, 0, 1), bury = (e) => 1 - snow * e.bury;
       const q = BIOMES[k.id] ?? BIOMES.gold_grass, v = 0.5 + 0.5 * noise2(x / 9, y / 9, 660); if (cover) own(cover.albedo, sample(x, y) * 4, mine); else for (let c = 0; c < 3; c++) mine[c] = lin(q.a[c] + (q.b[c] - q.a[c]) * v); for (let c = 0; c < 3; c++) cols[p * 6 + c] = mine[c]; stoneAt(k, x, y, rock); cols[p * 6 + 3] = rock[0]; cols[p * 6 + 4] = rock[1]; cols[p * 6 + 5] = rock[2];
       info[p * 6] = snow; info[p * 6 + 1] = s; info[p * 6 + 2] = hill.x; info[p * 6 + 3] = hill.y;
@@ -194,7 +195,7 @@ export function createScatter(land) {
     const foot = 0.6 * st(0.85, 1.35, steep) * st(0.85, 0.5, s.tan), i = sample(x, y); if (!foot && luck > 0.34) return false;
     const k = land.kind(x, y), w = W.waterKind[i], by = river(x, y); if (w && (w !== 2 || W.waterLevel[i] - land.height(x, y) > 0.5)) return false;
     const p = Math.max(foot * (0.55 + 0.6 * noise2(x / 30, y / 30, 671)), 0.34 * st(0.2, 0.85, k.rock) * st(0.85, 0.55, s.tan), by < 5 ? 0.16 : 0, k.ice ? 0.012 : (BOULDERS[k.id] ?? 0.008) * (1 - 0.6 * k.trees) * (0.4 + 1.6 * st(-0.1, 0.5, noise2(x / 60, y / 60, 672))));
-    if (luck >= p || siteGap(x, y) < 8 || markOff(x, y) < 1 || rail(x, y) < 7 || standing(x, y) < 4 || (home && Math.abs(x - home.x) < 14 && Math.abs(y - home.y) < 14)) return false;
+    if (luck >= p || siteGap(x, y) < 8 || markOff(x, y) < 1 || rockOff(x, y) < 2.6 || rail(x, y) < 7 || standing(x, y) < 4 || (home && Math.abs(x - home.x) < 14 && Math.abs(y - home.y) < 14)) return false;
     const a = hash(ix, iy, 74), b = hash(ix, iy, 75), big = foot > 0.15 ? 1.5 : by < 5 ? 0.5 : 1; o.size = (0.4 + 2.3 * a * a * a) * big; o.x = x; o.y = y; o.w = 0.85 + 0.6 * b; o.h = 0.6 + 0.45 * hash(ix, iy, 76); o.yaw = hash(ix, iy, 77) * 6.2831853; o.shape = Math.min(STONE_SHAPES - 1, hash(ix, iy, 78) * STONE_SHAPES | 0); o.rank = hash(ix, iy, 79);
     stoneAt(k, x, y, rock); const l = 0.72 + 0.45 * hash(ix, iy, 80); o.r = rock[0] * l; o.g = rock[1] * l; o.b = rock[2] * l; o.snow = Math.max(k.snow, 0.7 * st(-6, -13, k.mean)); o.moss = st(0.35, 0.7, k.wet) * st(-9, -2, k.mean) * 0.8; o.gx = s.x; o.gy = s.y; if (trail(x, y) < CLEAR.trail + 0.5 * o.size * o.w) return false; const z = land.height(x, y), wet = land.water(x, y); if (wet && wet.level - z > 0.35 * o.size * o.h) return false;   // a stone in a stream stands out of it
     let drop = 0; for (let e = 0; e < 6; e++) { const g = e * 1.0472, dx = Math.cos(g) * o.size * o.w * 0.75, dy = Math.sin(g) * o.size * o.w * 0.75; drop = Math.max(drop, z + s.x * dx + s.y * dy - land.height(x + dx, y + dy)); }
@@ -219,5 +220,5 @@ export function createScatter(land) {
     for (let iy = i0(y, Q); iy < i1(y, Q); iy++) for (let ix = i0(x, Q); ix < i1(x, Q); ix++) if (stone(ix, iy, S0) && S0.size * S0.h > 0.55 && near(S0)) put(S0.x, S0.y, S0.z - 1, S0.z + S0.size * S0.h * 0.9, S0.size * S0.w * 0.6);
     list.length = m; return list;
   }
-  return { solids, tree, trees, plants, stone, stones, clear, chance, rail, river, trail, siteGap, standing };
+  return { solids, tree, trees, plants, stone, stones, clear, chance, rail, river, trail, siteGap, standing, rockOff };
 }

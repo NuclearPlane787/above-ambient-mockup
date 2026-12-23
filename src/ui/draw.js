@@ -1,6 +1,7 @@
 // The map as a drawing: the same code paints the screen and map.png. Everything here only reads.
 // view = { cx, cy: world point at the middle, s: pixels a metre, w, h: pixels, k: size of text and lines }
 import { MARKS } from '../marks.js';
+import { SYMBOLS } from '../formations/symbols.js';
 import { HALF_M, RESOURCES, LIMITS } from '../constants.js';
 import { siteCorners, siteFrame, centroid, banks, inPolygon } from '../geometry.js';
 import { BIOMES } from '../colour.js';
@@ -103,8 +104,8 @@ class Labels {
       const spots = l.centre
         ? [[0, 0], [0, 1], [0, -1], [0, 2], [0, -2], [0.5, 0], [-0.5, 0], [0.5, 1.5], [-0.5, 1.5], [0.5, -1.5], [-0.5, -1.5], [0, 3.5], [0, -3.5]].map(([a, b]) => [l.x - w / 2 + a * w, l.y - h / 2 + b * h])
         : [[r, -h / 2], [-r - w, -h / 2], [-w / 2, -u - h], [-w / 2, u], ...(l.rx ? [] : [[r * 0.7, -r * 0.7 - h], [r * 0.7, r * 0.7], [-r * 0.7 - w, -r * 0.7 - h], [-r * 0.7 - w, r * 0.7]]), [r, -u - h * 1.6], [r, u + h * 0.6], [-r - w, -u - h * 1.6], [-r - w, u + h * 0.6]].map(([a, b]) => [l.x + a, l.y + b]);
-      if (!l.centre && l.rank <= 30) for (const q of [18, 32, 48]) for (const [a, b] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0, -1], [0, 1]]) spots.push([l.x + a * (r + q * k) - (a < 0 ? w : a ? 0 : w / 2), l.y + b * (u + q * k) - h / 2, true]);
-      const box = ([x, y]) => [x - p, y - p, x + w + p, y + h + p], search = (list, hard) => list.find((q) => this.free(box(q), hard)); let at = search(spots);
+      if (!l.centre && l.rank <= 30 && l.leader !== false) for (const q of [18, 32, 48]) for (const [a, b] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0, -1], [0, 1]]) spots.push([l.x + a * (r + q * k) - (a < 0 ? w : a ? 0 : w / 2), l.y + b * (u + q * k) - h / 2, true]);
+      const box = ([x, y]) => [x - p, y - p, x + w + p, y + h + p], search = (list, hard) => list.find((q) => this.free(box(q), hard)), near = l.over ? spots.filter((q) => !q[2]) : null; let at = near ? search(near) ?? search(near, true) ?? search(spots) ?? search(spots, true) : search(spots);   // over: rather over a small waymark's sign, or at the end of a line, than no name
       if (!at && l.within) { const more = this.inside(l, w, h); at = search(more) ?? search(spots, true) ?? search(more, true); }
       if (!at) continue;
       if (at[2]) { const ex = Math.max(at[0], Math.min(at[0] + w, l.x)), ey = at[1] + h / 2; g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(ex, ey); pen(g, PAPER, 3 * k); pen(g, INK, k); }   // pushed away: a leader line
@@ -249,6 +250,10 @@ export function drawMap(g, v, D, S) {
     const x = X(v, o.x), y = Y(v, o.y), s = Math.min(1.5, Math.max(0.62, v.s / k * 5.2)); markSign(g, o.kind, x, y, s * k); labels.block(x, y, 6 * s * k, true);
     if (o.name) labels.add(33, o.name, x, y, { r: 8 * s * k, size: 10.5, colour: '#3a3127' });
   }
+  if (on.formations) for (const o of L.formations ?? []) if (inView(o.x, o.y)) {
+    const x = X(v, o.x), y = Y(v, o.y), s = Math.min(2.6, Math.max(1.05, v.s / k * 7)); formationSign(g, o.id, x, y, s * k); labels.block(x, y, 7 * s * k);
+    labels.add(28, o.name, x, y, { r: 8 * s * k, size: 10.5, weight: 600, colour: '#4a3512', over: true });
+  }
   if (on.landmarks) for (const o of L.regions ?? []) if (o.landmark && inView(o.landmark.x, o.landmark.y)) {
     const x = X(v, o.landmark.x), y = Y(v, o.landmark.y), ok = usable('regions', o); fade(ok); landmarkSign(g, x, y, 7 * k, k); g.globalAlpha = 1; labels.block(x, y, 7 * k);
     if (ok) labels.add(12, o.landmark.name, x, y, { r: 7 * k, weight: 600, size: 11.5, colour: '#8f4310' });
@@ -266,6 +271,11 @@ export function drawMap(g, v, D, S) {
 const signs = {};
 export function markSign(g, kind, x, y, s, ink = '#2a2420', edge = 'rgba(247,244,234,0.92)') {
   const p = signs[kind] ??= new Path2D(MARKS[kind]?.symbol ?? 'M-4 4L0-4L4 4Z'); g.save(); g.translate(x, y); g.scale(s, s); g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = 3.4; g.stroke(p); g.fillStyle = ink; g.fill(p); g.restore();
+}
+// A formation's own outline, from the front, as you see it there: light with a dark rim, so that it shows on snow and on black sand alike
+const outlines = {};
+export function formationSign(g, id, x, y, s, fill = '#ffe0a0', rim = '#14191c') {
+  const p = outlines[id] ??= new Path2D(SYMBOLS[id] ?? 'M-6 6L-4-4L0-8L4-4L6 6Z'); g.save(); g.translate(x, y); g.scale(s, s); g.lineJoin = 'round'; g.strokeStyle = 'rgba(247,244,234,0.7)'; g.lineWidth = 4.6; g.stroke(p); g.strokeStyle = rim; g.lineWidth = 2.6; g.stroke(p); g.fillStyle = fill; g.fill(p); g.restore();
 }
 // The viewshed as a picture: hidden ground goes dark, seen ground keeps its colours.
 export const sightImage = (seen, n) => image(n, (d) => { for (let i = 0; i < n * n; i++) if (!seen[i]) { const j = i * 4; d[j] = 14; d[j + 1] = 19; d[j + 2] = 26; d[j + 3] = 165; } });

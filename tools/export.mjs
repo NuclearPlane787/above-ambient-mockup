@@ -1,7 +1,8 @@
 // node tools/export.mjs [layout id] [--map] [--out <folder>] [--samples <file>]
 // Writes the world for other programs into world/export/ (or --out), from a layout (default: the one marked chosen in the
-// index), at full size: world.json, height.png, climate.png, biomes.png and one mask a kind of country in layers/. --samples writes a few thousand of the generator's own heights for tests/readback.py. --map also saves the planner's labelled map as map.png (needs Game Dump's server on port 8016).
-import { readFileSync, writeFileSync, mkdirSync, rmdirSync, readdirSync, unlinkSync } from 'node:fs';
+// index), at full size: world.json, height.png, climate.png, biomes.png and one mask a kind of country in layers/. The formations' meshes
+// come from tools/formations.mjs: run that first when one was moved. --samples writes a few thousand of the generator's own heights for tests/readback.py. --map also saves the planner's labelled map as map.png (needs Game Dump's server on port 8016).
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -39,6 +40,8 @@ writeFileSync(new URL('world.json', out), text);
 for (const [name, bytes] of Object.entries(files)) writeFileSync(new URL(name, out), bytes);
 const mb = (list) => (list.reduce((n, b) => n + b.length, 0) / 1e6).toFixed(2), masks = Object.entries(files).filter(([k]) => k.startsWith('layers/')).map(([, b]) => b);
 console.log(`${entry.id} (${layout.name}): height.png ${world.n} x ${world.n}, ${mb([png])} MB; world.json ${(text.length / 1e3).toFixed(0)} kB; climate.png ${mb([files['climate.png']])} MB; biomes.png ${mb([files['biomes.png']])} MB; ${masks.length} masks, ${mb(masks)} MB, adding up to 255 everywhere; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+
+const lost = (JSON.parse(text).formations ?? []).filter((f) => f.file && !existsSync(new URL(f.file, given['--out'] ? new URL('world/export/', root) : out))); if (lost.length) console.warn(`no mesh yet for ${lost.map((f) => f.id).join(', ')}: run node tools/formations.mjs`);
 
 if (given['--samples']) {                               // [column, row, metres]: a scatter that no flip or turn of the map leaves alone
   const points = []; for (let i = 0; i < world.h.length; i += 1009) points.push([i % world.n, Math.floor(i / world.n), world.h[i]]);

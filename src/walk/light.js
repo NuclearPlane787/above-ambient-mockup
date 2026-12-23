@@ -8,6 +8,11 @@ export const CAST_N = 2048, CAST_NEAR_M = [44, 55], CAST_FAR_M = [240, 296], CAS
 
 const texel = (i) => 2 * CAST_HALF_M[i] / CAST_N;
 
+// Is something built where this plant or stone stands? Part of LIGHT_GLSL, and by itself for shaders that need no light
+export const BUILT_GLSL = `uniform sampler2D uBuilt; // where something is built nothing grows (src/play/cleared.js): one dot a metre
+uniform vec4 uBuiltAt;    // x, y: its corner in three.js's x and z; z: one over its width in metres, 0 when nothing is built
+bool aaBuilt(vec3 p) { if (uBuiltAt.z <= 0.0) return false; vec2 q = (p.xz - uBuiltAt.xy) * uBuiltAt.z; return q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && textureLod(uBuilt, q, 0.0).r > 0.5; }
+`;
 export const LIGHT_GLSL = `
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uZenith, uHorizon, uGlow;
 uniform float uHazeDen, uHazeTop, uExposure, uTime, uDay, uNight, uShadeOn;
@@ -28,7 +33,7 @@ uniform mat4 uCastNear, uCastFar; // from a place to each map: x, y 0..1, z the 
 uniform vec4 uCastTurn;   // how far to shift a read for each metre along the light, as the sun has turned since the map was drawn: near, far
 uniform sampler2DArray uCast; // the two maps. r: how much of the light is taken, g: r times the height where it leaves the thing
 uniform sampler2D uCastWoods; // the whole land in 8 m squares: r how thick the trees stand, g the height of their tops
-// the sky's own colour in a direction (no sun disc, no stars)
+${BUILT_GLSL}// the sky's own colour in a direction (no sun disc, no stars)
 vec3 aaSky(vec3 d) {
   float e = clamp(d.y, 0.0, 1.0), s = max(dot(d, uSunDir), 0.0), t = clamp(0.5 + 0.5 * dot(d.xz, uSunAt.xz), 0.0, 1.0), b = 19.0 * e * exp(-7.0 * e);
   vec3 c = mix(uHorizon, uZenith, 1.05 * (1.0 - exp(-3.0 * e)));
@@ -122,7 +127,7 @@ export function createLight() {
     uFresh: { value: 0 }, uSide: { value: new THREE.Vector4(0, 1, 0, 0) }, uSideSun: v3(0, 0, 0), uSideAway: v3(0, 0, 0), uSunAt: v3(-0.62, 0.5, 0.5), uDusk: { value: new THREE.Vector4(0.6, 0.6, 0.6, 0) }, uBelt: { value: new THREE.Vector4(0.4, 0.4, 0.5, 0) }, uClear: v(1) };
   // no shadows but the hills' until shadow.js draws some; until then one empty dot stands for the maps
   const blank = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1), bare = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = bare.needsUpdate = true;
-  Object.assign(U, { uCastOn: v(0), uCastReach: { value: new THREE.Vector2(...CAST_FAR_M) }, uCastK: { value: new THREE.Vector4(0, 1, 0, 0) }, uCastTurn: { value: new THREE.Vector4(0, 0, 0, 0) }, uCastNear: { value: new THREE.Matrix4() }, uCastFar: { value: new THREE.Matrix4() }, uCast: v(blank), uCastWoods: v(bare) });
+  Object.assign(U, { uCastOn: v(0), uCastReach: { value: new THREE.Vector2(...CAST_FAR_M) }, uCastK: { value: new THREE.Vector4(0, 1, 0, 0) }, uCastTurn: { value: new THREE.Vector4(0, 0, 0, 0) }, uCastNear: { value: new THREE.Matrix4() }, uCastFar: { value: new THREE.Matrix4() }, uCast: v(blank), uCastWoods: v(bare), uBuilt: v(bare), uBuiltAt: { value: new THREE.Vector4(0, 0, 0, 0) } });
   U.uSunDir.value.normalize(); U.uSunAt.value.normalize();
   return { U, glsl: LIGHT_GLSL };
 }

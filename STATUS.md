@@ -1,5 +1,159 @@
 # STATUS: the log, newest first
 
+## v0.3.0: done, waiting for Shane's push (`sh tools/push.sh v0.3.0`)
+
+**51 formations tell you exactly where you are, and the first evening of the game can be played.** Open the planner and press **Play** (or P) for the game, **Walk** (or W) for the world as before. This was the brief's short run: parts 1, 2 and 3. Eras 2 and 3 are the next version.
+
+### Your three questions
+
+**1. Can you tell exactly where you are, without the map? By the numbers yes, from four fifths of the land.** From 81.5 % of everything you can walk to, something one of a kind is in view within 600 m and a second one with it; in Frost Hollow from 91.9 %. In v0.2.0 it was 10.8 and 14.8 % by the same count. The thinnest regions are Cinder Country (66 %) and the Long Strand (69 %). What the numbers can't say is whether you will *remember* them: the test for that (name it from another side, at another hour) wasn't in the short run. **G** in the walk measures it on you, and keeps your results from v0.2.0 apart.
+
+**2. Does the first night teach shelter? It should: it costs something, and the board says when and why.** Machines left outside slow down from 19:00 and stand still at −20 °C before dawn. By 07:30 the scripted player has 1 frame where a sheltered workshop has 4, by the next afternoon 4 instead of 8, and the night isn't passed. Then the survey's sledge has brought timber, a hut of 8 × 8 m stands two minutes after the verdict, and the second night passes, 65 minutes after the arrival. No text in the game tells you to build walls. But a script doesn't misunderstand anything: you are the first real player.
+
+**3. Does the second furnace teach venting? Yes, in the workshop a player can afford.** One bloomery holds a shut hut of 8 × 8 m at 42 to 64 °C, right for every machine. A second one takes it to 76 to 92 °C, where presses slow down until they stop. An open door brings it down to 23 to 39 °C; door and roof vent together to 0 to 16, which the machines still bear. In the save "Second furnace" the air reaches 70 °C after 4 minutes and the presses are down to 40 % after 12, so you see it while it happens. For that the bloomery had to give its room 18 kW, not the brief's 60: with 60, a small hut is past 70 °C before the first night has taught anything (`src/play/NUMBERS.md`).
+
+### Three things most worth your eyes
+
+1. **Play, the first evening, without fast-forward until it gets dark.** Then P, "Second furnace", for the other question.
+2. **The Gate from inside with the Latch above it, then round Station Tarn to the Anvil and up to the Tent.** That is what Frost Hollow has now where it had nothing to steer by. All 51 with their names: `v030-formations.jpg` in `Claude outputs/above-ambient/`.
+3. **"Where am I?" (G),** ten rounds, against your own score from v0.2.0.
+
+### Evidence, on the final files (02:29 to 03:06 KST, 2026-12-24)
+
+The last change to the code was at 02:32 (the formations' names on the maps). Whatever depends on it, the exports included, ran again after that.
+
+| What the brief asks | Result |
+|---|---|
+| Layout F in the planner's checks | **16 of 16**, `node tools/check.mjs f`. Pinpoint: 81.5 % everywhere (80 needed), 91.9 % in Frost Hollow (85 needed) |
+| The same in `verify-export.mjs`, its own code, on the exported files | **21 of 21**. Pinpoint there: 81.4 and 91.5 % |
+| Exports are F's, with the formations | 51 in `world.json`, 47 meshes of 11.34 MB together (12 allowed; the biggest 337 KB of 400), `map.png` with all 51 names. A second decoder in Python reads the pictures: passes |
+| The same bytes twice | a second export: 25 of 25 files; a second bake: 47 of 47 meshes. Node and Chrome make the same land, byte for byte |
+| The brief's two heat tables, within 2 °C | in the game's code, and in the verifier's own model, which has no code from the game: at most 0.23 °C between them |
+| The game is the same every time, in Node and in Chrome | a first night, the second furnace and an open door, 67 minutes in all: the whole saved state is the same, every digit |
+| Building is quick | a closed box of 12 × 12 × 6 m with a door: seven clicks, also with a hand that wavers; at the scripted player's speed under half a minute |
+| Mass is never made or lost | 0 kg off in two days of building, digging, carrying and taking down, and over the scripted player's three nights |
+| The scripted player finishes Era 1 | first iron after 4.1 minutes. **Who learns from the first night** fails it (1 frame), has a closed hut 2 minutes after the verdict and passes the second, 65 minutes after arriving; ten frames after 58 minutes, twenty after 96. **Who shuts the machines in at once** passes the first night. **Who never does** fails every one |
+| A first evening in headless Chrome with real keys | **12 of 12:** every key, every piece and machine placed once, digging, a belt line, iron, a reload. No console errors |
+| The walk still works | in Chrome **17 of 17**, map, panels and trips **23 of 23**, the ground drawn is the ground walked on (3,000 places, at most 2.4 cm off); the scripted walker reaches all 11 sites, at most 1.34 % off the planner's time (5 allowed) |
+| The planner | in Chrome **22 of 22 steps** |
+| Nobody gets out of the start except by the gate | searched by walking, sliding and 18,000 jumps at the walls; and for each formation on them, that there's no way up it |
+| Nothing stands in a way | no formation on a site, a railway or in the runway's approaches; none near a ropeway; no rock nearer than 2 m to a trail |
+| A save of v0.2.0's walk | made by the real v0.2.0, opens in this one: place, hour and guesses are back |
+| Frame times, real graphics chip, 1440 × 900 at full sharpness | **59.9 to 60 a second everywhere measured,** standing, walking, sprinting and on the train. Beside a workshop of 332 pieces and 30 machines: worst frame 28 ms, 2 of 1,917 over 20. The densest view of formations, nine at once: worst 18 ms. Beside The Giant Steps, in their new shape: worst 21 ms. Measured at 02:16 to 02:21, before The Giant Steps' new shape: the pine wood of v0.2.0, worst 19.5; Honeycomb, the Long Strand and the riverside woods, worst 24 to 27, there with 1.25 to 1.75 pixels a point, as in v0.2.0 |
+| Unit tests | **865: 864 pass, 0 fail, 1 skipped** |
+| Pictures | `Claude outputs/above-ambient/v030-*`: all 51 formations with names, the new map, a first evening as a strip, the visor twice, the board after a night |
+
+### Know exactly where you are, by region
+
+How much of the land you can walk to has something one of a kind in view within 600 m, and a second one anywhere. Both columns with today's stricter count, which leaves the seven named waymarks out; with them the brief had 17.9 and 15 % for v0.2.0.
+
+| | v0.2.0 | v0.3.0 |
+|---|---|---|
+| Everywhere (33.2 km²) | 10.8 % | **81.5 %** |
+| Frost Hollow | 14.8 | **91.9** |
+| The Sound | 18.1 | 86.6 |
+| Between regions | 10.6 | 86.1 |
+| Windpan | 31.1 | 85.9 |
+| The Knuckles | 23.9 | 82.5 |
+| Saltgrass | 12.3 | 80.1 |
+| The White Mountain | 6.2 | 77.9 |
+| Bleakmoor | 0 | 76.4 |
+| The Larches | 3.6 | 76.4 |
+| Long Strand | 4.7 | 69.2 |
+| Cinder Country | 0 | 66.1 |
+
+### The look-alike test
+
+Three fresh readers each time, who saw only the outlines of all 61 one-of-a-kind things (the 51 and the ten landmarks), black on white, from three sides, with numbers instead of names. They listed every pair they would mix up from 200 m to 2 km at dusk.
+
+| | First (01:53) | Second, after five builders (02:22) | Third, after The Giant Steps (02:38) |
+|---|---|---|---|
+| Pairs named by two or more | 10 | 8 | 7 |
+| of these, two or more are sure they would mix them up | 3 | 2 | 1 |
+| Outlines that say nothing, to two or more | 8 | 7 | 8 |
+
+### Known faults, not fixed
+
+**In the game**
+
+- **There are stretches of 10 to 14 minutes with nothing to decide,** once the orders run and the store is full, and one of 26 on the third day, after the test is passed. The brief wants at most 3. Fast-forward shortens them to 2 and 3. Era 1 needs one more thing to do there, and I'd rather have you choose it.
+- **A room that is opened forgets the warmth in its walls** the moment it stops being a room. In a big brick workshop that is half an hour of one bloomery.
+- Taking a foundation away leaves the walls on it standing. Undoing the removal of a store brings neither its goods nor its belts back. A batch taken out of a machine halfway gives all its goods back, though its heat is already in the room.
+- When a box isn't closed, the screen shows where the hole is. In a wreck with several very large gaps it sometimes names none.
+- Placing something costs one long frame (14 ms with 300 pieces). At most 12 lamps and fires light their surroundings. The board keeps the strips of the last three nights, and only the results of older ones.
+
+**The formations**
+
+- **Seven pairs are still named in the look-alike test, one of them for sure: Candle Rock and The Gateposts.** Those two are v0.2.0's, sea stacks 2 km apart. Two more pairs are v0.2.0's as well: The Whale and The Knuckles, The Sail and The White Tooth. I left the landmarks alone, because you said the rest is fine; if you want one changed, a hole or a leaning top for Candle Rock would do most. The other four pairs are formations that "might" be mixed up: The Great Dune and The Sleeper, The Cleft and The Quarters, The Causeway and The White Steps, The Tent and The Whistle. The readers saw outlines only. In the world each of these pairs is 4.6 to 6.2 km apart, in another kind of country.
+- **Five outlines say nothing to any of the three readers:** The Whale, The Knuckles and Rust Hill (v0.2.0's), The Sleeper and The Island. The last two you know by where they are: a ridge alone in the grass, a pyramid of rock alone in the ice.
+- **The Bolt disappears against its own cliff** when you stand right under it. The check only asks whether land stands *in front* of a formation, not whether it has the colour of the land behind.
+- From its two ends Amber Fall is a plain pillar, and the trail to the power site on the east coast comes from one of them.
+- The basins of The White Steps are dry, in The Blue Door you wade through the river, and you can't climb out to the west behind Amber Fall. The Tent has no trail near it.
+- Beyond about 300 m a formation throws no shadow on the ground.
+- In two notches between rock and steep ground (beside The Trunk and in The Island's trench) a walker can get stuck until the walk's own way out opens after three seconds.
+- `tests/walker.mjs` follows the trails without knowing the formations. That none stands in a way is measured separately: no railway or ropeway comes near one, and no rock is nearer than 2 m to a trail.
+- When the planner shows the whole world, a formation's name is there but some names of deposits and sites are not: zoom in for those.
+
+### Not reached, and not tried
+
+- **Parts 4 and 5 (Eras 2 and 3):** not begun, as the brief says for a short run.
+- **The name-it test, the fresh players, the second review, the two small faults** (the White Mountain's fish scales, cheaper ground): not tried, for the same reason. So nobody but a script has played the first evening.
+- **"Until no pair is left"** in the look-alike test: not reached. The short-run plan asks for one reading; there were three, and the last one still names seven pairs, one of them for sure (above). The three that are v0.2.0's landmarks wait for your word, the other four for a next version.
+- The pointer being taken by the page (headless Chrome refuses it; dragging is tested), a real trackpad, Safari, Firefox, the Game Dump app, another computer, an import into Unreal.
+
+## v0.3.0 run (started 2026-12-24 00:53 KST, stop 03:30 KST)
+
+A **short run** by the brief's table (2 h 37 min): parts 1, 2 and 3; nothing of parts 4 and 5. One lead session, Claude Code on the Mac.
+
+### Checkpoints
+
+- 00:53 started. On battery, 68 %, discharging. Safety copy of the folder without `.git` in `/tmp/above-ambient/start-v030/` (00:53).
+- 01:01 contract of the game part (`src/play/CONTRACT.md`, `numbers.js`) written, its workflow started: six builders, then a verifier that plays. Server on port 8016.
+- 01:04 the formations' tools (`src/formations/kit.js`, `tools/shape.mjs`: pictures of a shape without a browser), their contract and the list in `world/layouts/f.json`; their workflow starts now: six for the shapes, one for the ones in the land, one for the planner's side, one for the walk's.
+- 01:14 Plugged in since about 01:08, 68 %. Play is wired into the planner and the walk (`src/play/play.js`, the Play button, `?play=1`); the walk without it still opens with all its parts. Building, rooms, heat, goods and orders run together in Node: a whole first night takes about 15 ms. The outlines of 28 formations are drawn (`tools/outlines.mjs`).
+- 01:29 All six builders of the game part have handed in. **Play opens in Chrome and the first evening can be played:** `tests/browser-play.mjs` 12 of 12 (every key, every piece and machine placed once, a closed box of 8 × 8 × 4 m, digging, a belt line, first iron, reload, no console errors). Plugged in, 85 %. Sweep clean. Working state copied to `/tmp/above-ambient/good/`.
+- 01:43 All shapes are in, and the ones made in the land. Their places, sizes and texts adopted into `world/layouts/f.json`, everything baked again on the final land: 46 meshes, 11.03 MB of 12, and 51 symbols. **All sixteen checks pass:** Pinpoint 82.9 % everywhere (80 needed), 91.9 % in Frost Hollow (85 needed); in v0.2.0 it was 17.9 and 15.
+- 01:46 The planner's side and the walk's side of the formations are in too (847 unit tests, none failing). The look-alike test is running: three fresh readers, 61 outlines on six sheets. The scripted player is still being written.
+- 01:53 The look-alike test is read. Each of the three readers named 9 or 10 pairs; ten pairs were named by two or more. Two of the ten were my own drawing's fault (it showed one of The Gateposts' two stacks, and three of The Knuckles' four humps): the drawing is corrected. For the other eight, and for four outlines called plain, five builders change the shapes.
+- 01:59 **The scripted player plays Era 1 to its end, and the numbers are tuned by what it found:** a way to pass the night without a single wall (closed: the night now also wants 3 frames), an order nobody could meet in time, a bloomery a touch too hot for the smallest hut (18 kW instead of 20), a morning spent carrying timber (the survey's sledge now brings 600 kg). First iron after 4.1 minutes; who learns from the first night passes the second one, after 65 minutes. 306 play tests pass.
+- 02:03 `tests/browser-play.mjs` with the final numbers: 12 of 12, no console errors.
+- 02:06 A save made by the real v0.2.0 (from the safety copy) opens in this one: place, hour and guesses come back, the old results in a column of their own. It found a fault: a *changed* map kept from v0.2.0 would have opened without one formation and without a word. The planner's note about an older map now appears (`MAP_VERSION`).
+- 02:10 The five builders have handed in. Changed: The Organ (a fan), The Honeycomb (a hollow crust on legs), The Window, The Blue Door, The Crown, Amber Fall, The Bear, The Sleeper, The Great Dune, and The Giant Steps, now a mesh. Baked again: 47 meshes, 11.34 MB of 12. All sixteen checks pass, Pinpoint 81.5 % and 91.9 %, counted the stricter way. 125 formation tests pass. Three fresh readers have the new outlines.
+- 02:22 Second reading of the outlines, three new readers: eight pairs named by two or more (ten before), of which three are two landmarks of v0.2.0. "Would mix them up" to two or more: The Giant Steps and The White Steps (all three), Candle Rock and The Gateposts (both from v0.2.0). Seven of the first ten pairs are gone.
+- 02:27 **The Giant Steps have a new shape:** a block of granite split in two, with ledges that climb away from the gap on both sides, and you can walk up through it. Formation tests 129 of 129, all sixteen checks pass, baked again (11.34 MB), all 51 photographed again. Three more readers have the outlines. New check: no railway or ropeway comes near a formation, and no trail runs into one's rock.
+- 02:29 **Code frozen.** The last change: beside an open window only the newest message is shown, because the third one slid under the board. The last chain of tests and the exports is running.
+- 02:38 Third reading of the outlines, three new readers again: seven pairs named by two or more. **Only one is left that two of them are sure they would mix up: Candle Rock and The Gateposts, both from v0.2.0.** The Giant Steps are out of it. The chain is through, all green but one step: the planner's browser test tried to add a formation, which can't be done there on purpose (its shape is made in code). The test now checks that instead. Two small things changed since the freeze, and what depends on them is tested again: every formation now gets its name on the maps (small waymark signs had pushed out 3 on `map.png` and 20 in the planner's full view), and the walk through the gap in The Giant Steps has a test of its own.
+- 02:55 Exported once more with all 51 names on `map.png`: that file is the only one that changed, `verify-export.mjs` 21 of 21, the second reader passes. Unit tests 865: 864 pass, none fail, 1 skipped. The planner's browser test, whole: 22 of 22. Besides the formations it had one more line of v0.2.0's in it (what it expects the note about an older map to say). Two of my own jobs had waited for each other for six minutes, one with the browser, one with the processor slot: since then one queue for both. Plugged in, 100 %.
+- 03:04 The last browser tests and measurements, on the files as they are: Play 12 of 12, the walk 17 of 17, no console errors; a save of the real v0.2.0 opens; frame times beside the workshop, at the nine formations and at The Giant Steps; the same land in Node and in Chrome. Nothing had to be changed. The shelf's entry in `data/games.js` no longer says "Not a game yet". Server stopped, nothing of the run's left running, last copy in `/tmp/above-ambient/good/`. One slip against the no-git rule: a stray `git -C /dev/null version` in a shell line of mine at 03:03. It opens no repository; neither `.git` has a lock file or anything newer than the run's start.
+- 03:07 Parts 1 to 3, 6 and 7 of the brief gone through once more, point by point, against what is in. Two points had no evidence of their own and have it now: the game comes out the same in Node and in Chrome, and the big box takes seven clicks. Unit tests again, after the last changes to the documents: 864 of 865 pass, 1 skipped. Every file the documents name exists. Not met, and listed above: the look-alike pairs, and something to decide every 3 minutes. No code changed since 02:32, one browser test since 02:43.
+
+### Decisions made in the run (v0.3.0)
+
+- **Short run:** Eras 2 and 3, the name-it test, the fresh players, the second review and the small faults (fish scales, cheaper ground) are not tried.
+- **Two agents, not one, build what goes round the shapes:** one for the planner's side (layer, symbols, check, export), one for the walk's (drawing, collisions, shadows, map).
+- **A formation has one mesh for every distance,** 6,000 to 9,000 triangles. So the far one can't look different, and nothing can pop.
+- **The meshes are baked** by `tools/formations.mjs` into `world/export/formations/*.glb`, and the walk loads those same files: what Shane walks past is what the PC game gets, and no time is lost making them in the browser. They still come from code only.
+- **The bloomery gives its room 18 kW, not 60;** the rest goes up its flue. Press and assembler take three times as long as in the brief. Why, and what that means for the PC game: `src/play/NUMBERS.md`.
+- **The night's test asks for one thing more than the brief does: 3 frames made.** In the brief's words a workshop with only a bloomery and a crusher passes in the open, and then the first night teaches nothing. Take `least` out of `TEST` in `numbers.js` to have it the brief's way.
+- **No named waymark counts as one of a kind any more,** not only the three arches. The Mast is one of 18 great larches, The Shade one of 9 great trees, and so on: a name doesn't make an outline. With this stricter count Pinpoint fell to 79.5 %, so The Egg and The Black Wave moved 220 and 160 m to flatter ground: 80.6 %.
+- **Nothing grows where something is built:** plants, trees and stones there are not drawn and don't stop you.
+- **A machine speaks up from below 95 % of its speed,** not from 99: at 16:30 it is −5.1 °C out.
+- **The Chimneys smoke** with the walk's own steam. The Whistle doesn't blow: its text said so in the draft, and now it doesn't.
+- **"Second furnace"** is not a stored file. It's played with the real rules when somebody opens it: the walls go up at 23:00, so the board shows a night that failed and why.
+- **Outlines for the readers have a scale bar** (20 m, or 200 m striped). A player sees that a volcano is bigger than a rock.
+- **What the survey sends:** 600 kg timber every morning, after a good night or a bad one. The brief doesn't have it. Without it, whoever fired charcoal through the night has no timber left for walls and carries it home for 7 minutes.
+- **"Twenty frames" is due at the first 07:30 or 17:30 at least 30 hours away,** not "by tomorrow evening", which was 17 hours for one player and 41 for the next. A press left to itself makes plates before bars.
+- **Passing the night doesn't announce Era 2,** because it isn't there yet: "This version ends here; the game goes on as long as you like."
+- **Where formations stand.** 22 of 51 are within 25 m of the draft's place, twelve are 80 m or more from it: The Throat 288 (too steep there, or on a deposit), The Black Wave 270 and The Egg 223 (flatter ground, for Pinpoint), The Trunk 205 (the draft's spot is inland, now it's in the surf), The Beak 187 (the rim hid 48 of its 55 m from the station), The Marbles 177, The Great Dune 134, The Causeway 119 (the draft's spot was 130 m from the water), The Fold 116 (the mountain hid it), The Blue Door 107 (where Ice Beck begins), The Frozen Fall 95, The Window 87 (onto the rim). The Throat is outside Cinder Country now.
+- **What is made how:** 44 are meshes, four are part of the land (The Sleeper, The Bear, The Great Dune, The White Steps), three are both (The Stopper, The Blade, The Island).
+- **Nobody may climb what stands on the start's walls:** those shapes are marked so, and a test looks for a way up each of them.
+- **The look-alike round left the ten landmarks alone.** They are v0.2.0's, and you said the rest is fine. Where a landmark and a formation were mixed up, the formation would have changed.
+- **Sizes in the shapes' tests may be 15 % off what the list asks,** in all six files. In `formations-west.test.mjs` one line was stricter at first, and its builder loosened it to the same 15 %. The real sizes stand in `f.json`.
+- **An ice tower moved** (`serac3`): The Island's trench had taken the ground from under it.
+- **The Giant Steps are two flights that face each other across a gap,** not one as in the draft: one flight was The White Steps again to all three readers.
+- **On both maps a formation's name comes before the small waymark signs,** and in the planner it may stand at the end of a short line. Some deposits lose their name to it when the whole world is in view.
+- **Beside an open window in Play only the newest message shows.** All of them stay under Orders and messages.
+
 ## v0.2.0: done, waiting for Shane's push (`sh tools/push.sh v0.2.0`)
 
 **The world is finished and you can walk in it.** Open the planner and press **Walk** (or W). All six parts of the brief are in. The rounds after them went three deep and stopped at the clock, not at two dry ones in a row: what round three found is fixed or listed below.

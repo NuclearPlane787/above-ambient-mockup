@@ -6,8 +6,9 @@ import { FEATURES, reshape } from './saves.js';
 import { MARKS } from '../marks.js';
 import { GEOLOGY, words, eras } from './draw.js';
 import { MODES } from '../gen/sculpt.js';
+import { PINPOINT } from '../checks-world.js';
 
-export const LAYERS = [['regions', 'Regions'], ['biomes', 'Biomes'], ['geology', 'Geology'], ['deposits', 'Deposits'], ['water', 'Water'], ['sites', 'Sites'], ['routes', 'Routes'], ['landmarks', 'Landmarks'], ['marks', 'Waymarks'], ['trails', 'Trails'], ['labels', 'Labels'],
+export const LAYERS = [['regions', 'Regions'], ['biomes', 'Biomes'], ['geology', 'Geology'], ['deposits', 'Deposits'], ['water', 'Water'], ['sites', 'Sites'], ['routes', 'Routes'], ['landmarks', 'Landmarks'], ['formations', 'Formations'], ['marks', 'Waymarks'], ['trails', 'Trails'], ['labels', 'Labels'],
   ['contours', 'Contours'], ['grid', 'Grid'], ['early', 'Early Access'], ['wind', 'Wind'], ['temperature', 'Temperature'], ['slope', 'Slope'], ['sight', 'Sight from the field station']];
 const section = (title, ...kids) => el('section', {}, el('h2', {}, title), kids);
 const options = (list, value) => list.map(([id, name]) => el('option', { value: id, selected: id === value }, name));
@@ -55,7 +56,7 @@ export function leftPanel(root, app) {
       parts.edit.replaceChildren(el('h2', {}, 'Edit'),
         el('select', { id: 'edit-kind', 'aria-label': 'Kind of item', onchange: (e) => { editor.kind = e.target.value; editor.select(null); } }, options([['all', 'Everything but ground'], ...Object.keys(KINDS).map((k) => [k, words(k)])], editor.kind)),
         list.length ? el('select', { id: 'edit-item', 'aria-label': 'Item', style: 'margin-top:5px', onchange: (e) => { if (e.target.value) { editor.select({ kind: single, i: +e.target.value }); app.showItem(); } } }, options([['', `${list.length} to choose from`], ...list.map((o, i) => [String(i), itemName(single, o, i)])], editor.sel?.kind === single ? String(editor.sel.i) : '')) : '',
-        el('div', { class: 'row' }, a ? [el('button', { id: 'add-done', onclick: editor.finish }, 'Finish'), el('button', { onclick: editor.cancel }, 'Cancel')] : [el('button', { id: 'add', disabled: !single, title: single ? '' : 'Choose a kind first', onclick: () => editor.add(single) }, single ? `Add to ${words(single).toLowerCase()}` : 'Add'), el('button', { id: 'delete', disabled: !editor.sel, onclick: () => editor.remove() }, editor.sel?.v !== undefined ? 'Delete point' : 'Delete')]),
+        el('div', { class: 'row' }, a ? [el('button', { id: 'add-done', onclick: editor.finish }, 'Finish'), el('button', { onclick: editor.cancel }, 'Cancel')] : [el('button', { id: 'add', disabled: !single || KINDS[single].fixed, title: !single ? 'Choose a kind first' : KINDS[single].fixed ? 'Its shape is made in code, so a new one can’t be added here' : '', onclick: () => editor.add(single) }, single ? `Add to ${words(single).toLowerCase()}` : 'Add'), el('button', { id: 'delete', disabled: !editor.sel, onclick: () => editor.remove() }, editor.sel?.v !== undefined ? 'Delete point' : 'Delete')]),
         el('p', { class: 'dim' }, a ? (KINDS[a.kind].shape === 'spot' ? 'Click the map to place it.' : `Click the map for each point (${a.pts.length} so far). Double-click or Enter to finish.`) : 'Click to select, then drag a point or the whole shape. Double-click a line to add a point.'));
     },
   };
@@ -85,7 +86,7 @@ function itemForm(app) {
   const field = (obj, key, sample, path) => {
     const value = obj[key], tag = `${sel.kind}.${sel.i}.${path}`, common = { 'aria-label': words(path), 'data-field': path }, lists = FIELD_LISTS[`${sel.kind}.${path}`] ?? FIELD_LISTS[path];
     let input;
-    if (path === 'id') input = el('span', { style: 'overflow-wrap:anywhere' }, value);
+    if (path === 'id' || path === 'made') input = el('span', { style: 'overflow-wrap:anywhere', 'data-field': path }, path === 'made' ? words(value ?? 'mesh') : value);    // how a formation is made is up to its shape
     else if (lists) input = el('select', { ...common, onchange: (e) => { if (sel.kind === 'features' && path === 'kind') { editor.keep(); reshape(o, e.target.value, app.heightAt(o.x ?? o.points[0][0], o.y ?? o.points[0][1])); app.changed(false); editor.select({ kind: sel.kind, i: sel.i }); } else put(obj, key, e.target.value, tag); } }, options(lists(L).some(([id]) => id === value) ? lists(L) : [[value ?? '', value || 'Not set'], ...lists(L)], value));
     else if (typeof sample === 'boolean') input = el('input', { ...common, type: 'checkbox', checked: !!value, onchange: (e) => put(obj, key, e.target.checked, tag) });
     else if (typeof sample === 'number') input = el('input', { ...common, type: 'number', step: 'any', value: value ?? '', onchange: (e) => { const n = e.target.valueAsNumber; if (Number.isFinite(n)) put(obj, key, n, tag); else e.target.value = obj[key] ?? ''; } });
@@ -120,6 +121,7 @@ const limitRows = () => [
   ['Land far from any deposit', `up to ${fmt(LIMITS.empty.most_far * 100, 0)}% beyond ${metres(LIMITS.empty.far_m)}`], ['Middle distance to a deposit', `under ${LIMITS.empty.median_m} m`],
   [`Walks through one ${LIMITS.hub.square_m} m square`, `up to ${fmt(LIMITS.hub.most * 100, 0)}%`], ['Sites for each of Eras 4 to 6', `at least ${LIMITS.choice.sites} within ${metres(LIMITS.choice.walk_m)}`],
   ['Heat of an Era 4, an Era 5 site', `${LIMITS.sink.load_mw[4]}, ${LIMITS.sink.load_mw[5]} MW (placeholders)`], ['Sudden borders', `up to ${LIMITS.border.most_c} °C in ${LIMITS.border.per_m} m`],
+  [`Land that says exactly where you are`, `at least ${fmt(PINPOINT.least * 100, 0)}%, ${fmt(PINPOINT.least_start * 100, 0)}% round the start`], ['Something one of a kind, clear of the land', `${PINPOINT.clear_deg}° of it within ${PINPOINT.near_m} m, and a second one`],
 ];
 const pair = ([a, b]) => el('div', { class: 'between' }, el('span', { class: 'dim' }, a), el('span', {}, b));
 

@@ -46,8 +46,8 @@ tr[aria-current=true] td { background:#3a3026; }
 #section { position:absolute; left:0; right:0; bottom:0; height:214px; background:var(--panel); border-top:1px solid var(--line); display:flex; flex-direction:column; }
 #section .head { display:flex; gap:12px; align-items:center; padding:6px 10px 2px; white-space:nowrap; overflow:hidden; } #section select { width:150px; flex:none; } #section .dim { overflow:hidden; text-overflow:ellipsis; } #section-probe { margin-left:auto; }
 #stage #section-canvas { position:static; flex:1; min-height:0; width:100%; height:0; touch-action:auto; cursor:crosshair; } .drawer .zoom { bottom:224px; }
-#walk-open { padding:2px 14px; border-color:var(--warm); color:#f4cfa6; } #here button { width:100%; margin-top:4px; }
-#walk { position:fixed; inset:0; z-index:10; background:#101418; } #walk canvas { position:absolute; inset:0; width:100%; height:100%; display:block; outline:none; } #walk-host { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
-#walk-note { position:absolute; left:0; right:0; top:46%; margin:0; text-align:center; font-size:15px; color:var(--dim); }
+#walk-open, #play-open { padding:2px 14px; border-color:var(--warm); color:#f4cfa6; } #here button { width:100%; margin-top:4px; }
+.inside { position:fixed; inset:0; z-index:10; background:#101418; } .inside canvas { position:absolute; inset:0; width:100%; height:100%; display:block; outline:none; } .inside-host { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.inside-note { position:absolute; left:0; right:0; top:46%; margin:0; text-align:center; font-size:15px; color:var(--dim); }
 #legend { margin-top:8px; font-size:11.5px; line-height:1.3; } #legend span { display:flex; align-items:center; gap:7px; padding:1px 3px; border-radius:2px; } #legend i { width:14px; height:10px; border:1px solid #0009; flex:none; }
 #legend [data-here] { background:#3a3026; color:#f4cfa6; }

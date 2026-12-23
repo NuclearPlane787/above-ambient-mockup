@@ -181,6 +181,7 @@ void main() {
 #ifdef STONE
   vN = vE1 = vE2 = vec3(0.0); vB = vec4(0.0);
 #endif
+  if (aaBuilt(iA.xyz)) GONE
 #ifdef TREE
   float d = distance(iA.xyz + vec3(0.0, iB.x * 0.4, 0.0), cameraPosition), size = 1.0;
   if (uBand.x > 0.0) { float own = OWN; vFade.y = 1.0 - smoothstep(uBand.x + own, uBand.y + own, d); if (vFade.y <= 0.0) GONE }
@@ -370,7 +371,7 @@ attribute vec4 iA, iB, iC, iD; uniform vec4 uBand, uBox[ROWS], uTone[ROWS]; unif
 varying vec3 vT, vA, vH, vM, vW; varying vec4 vK, vS; flat varying vec3 vFade; ${OWN}
 #define GONE { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 void main() {
-  vFade = vec3(0.0, 2.0, 1.0); vT = vA = vH = vM = vW = vec3(0.0); vK = vS = vec4(0.0);
+  vFade = vec3(0.0, 2.0, 1.0); vT = vA = vH = vM = vW = vec3(0.0); vK = vS = vec4(0.0); if (aaBuilt(iA.xyz)) GONE
   int r = int(iD.x + 0.5); vec4 box = uBox[r]; bool mound = box.w > 1.5; float ball = min(box.w, 1.0);
   float d = distance(iA.xyz + vec3(0.0, iB.x * 0.4, 0.0), cameraPosition), own = OWN, from = 1.0 - smoothstep(uBand.x + own, uBand.y + own, d), keep = mound ? 1.05 - 1.1 * smoothstep(${THIN_LOW_M[0].toFixed(1)}, ${THIN_LOW_M[1].toFixed(1)}, d) : 1.05 - 0.6 * smoothstep(${THIN_M[0].toFixed(1)}, ${THIN_M[1].toFixed(1)}, d), size = clamp((keep - iD.y) / 0.05, 0.0, 1.0) / sqrt(clamp(keep, mound ? 0.6 : 0.1, 1.0)); if (from >= 1.0 || size <= 0.0) GONE
   vec3 off = cameraPosition - iA.xyz; float flat1 = max(length(off.xz), 0.01), s = sin(iA.w), c = cos(iA.w), lift = 0.5 * clamp(off.y / flat1, 0.0, 1.2); vec2 to = off.xz / flat1, local = vec2(dot(vec2(c, s), to), dot(vec2(-s, c), to));
@@ -409,7 +410,7 @@ const SHADE_V = `${LIGHT_GLSL} attribute vec4 iA, iB, iC, iD; varying float vR, 
 void main() {
   int i = int(position.x + 0.5), k = i % 3, e = (i / 3 + (k == 2 ? 1 : 0)) % 8; float h = k == 0 ? 0.0 : e < 4 ? iB[e] : iC[e - 4], g = float(e) * 0.78539816, r = k == 0 ? 0.0 : iA.w; vR = k == 0 ? 0.0 : 1.0;
   vec3 p = iA.xyz + vec3(cos(g) * r, h + 0.04, -sin(g) * r); float d = distance(p, cameraPosition); vK = iD.x * (1.0 - 0.8 * aaCastHere(p)) * (0.3 + 0.7 * aaSun(p) * clamp(dot(uSunCol, vec3(0.3, 0.55, 0.15)), 0.0, 1.0)) * (1.0 - aaHazeAmount(p)) * (1.0 - smoothstep(${(SHADE_M * 0.7).toFixed(1)}, ${SHADE_M.toFixed(1)}, d)); p.y += 0.002 * d; p += normalize(cameraPosition - p) * min(0.02 + 0.015 * d, 0.4 * d);   // a little towards the eye, so the ground never cuts it
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  gl_Position = aaBuilt(iA.xyz) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`, SHADE_F = `varying float vR, vK; void main() { float k = 1.0 - vR; gl_FragColor = vec4(0.0, 0.004, 0.012, vK * k * k * (3.0 - 2.0 * k)); }`;
 
 export function create(ctx) {

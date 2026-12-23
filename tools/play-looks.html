@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Looks of the game (development page)</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101418}canvas{width:100%;height:100%;display:block}#host{position:absolute;inset:0;pointer-events:none}</style><canvas id="c"></canvas><div id="host"></div>
+<script type="module">
+// What src/play/looks.js draws, in the walk's own world and light, without the rest of the game: tools/play-looks.html?hour=12   (tools/play-looks.mjs drives it)
+import { generate } from '../src/gen/generate.js'; import { buildCover } from '../src/walk/cover.js'; import { createWalk } from '../src/walk/walk.js'; import { stubGround } from './walk-stub.js'; import { createLooks } from '../src/play/looks.js'; import { demo } from './play-demo.js';
+const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? Number(q.get(k)) : d, id = q.get('layout') || 'f';
+const layout = await (await fetch(`../world/layouts/${encodeURIComponent(id)}.json`, { cache: 'no-store' })).json(), world = generate(layout, { step: 4 }), cover = buildCover(layout, world), only = q.has('only') ? q.get('only').split(',') : null;
+const at = { x: num('x', layout.start.x + 6), y: num('y', layout.start.y), yaw: num('yaw', 90), pitch: num('pitch', 0) };
+const walk = await createWalk({ canvas: document.getElementById('c'), host: document.getElementById('host'), layout, world, cover, at, only, hour: num('hour', 12), stub: stubGround });
+const show = await demo(walk.ctx), looks = createLooks(walk.ctx, show.game); show.looks = show.game.looks = looks; walk.ctx.scene.add(looks.object); walk.ctx.parts.play = { object: looks.object, update: (s) => looks.update(s) };
+window.show = show; window.walk = walk; if (q.has('run')) walk.start(); document.title = 'ready';
+</script>

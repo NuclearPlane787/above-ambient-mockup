@@ -7,6 +7,7 @@ import { fillPolygon, stampLine, distanceInside } from './raster.js';
 import { erode } from './erode.js';
 import { applySculpt } from './sculpt.js';
 import { walls, paths, landforms, textures } from './landforms.js';
+import { shapeLand } from '../formations/land.js';
 
 const smooth = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 export const quantise = (h) => Math.round((h - MIN_M) / (MAX_M - MIN_M) * 65535) / 65535 * (MAX_M - MIN_M) + MIN_M;
@@ -357,6 +358,7 @@ export function generate(L, { step = 4 } = {}) {
       if (d <= m) { h[i] = z; waterKind[i] = 0; ice[i] = 0; } else { const t = smooth((d - m) / F * (1 + 0.25 * noise2(x / 60, y / 60, seed + 7))); h[i] = z + (h[i] - z) * t; }
     }
   }
+  shapeLand(L, h, n, s, { waterKind, geometry: g });                       // the formations that are part of the land; last, so that they can keep off water, sites and railways
   // dry land by the sea stays above it: a sea level plane in an engine must not flood it
   for (let i = 0; i < N; i++) if (!waterKind[i] && h[i] < 0.03) h[i] = 0.03;
   for (let i = 0; i < N; i++) { const v = h[i]; h[i] = quantise(v < MIN_M ? MIN_M : v > MAX_M ? MAX_M : v); if (!waterKind[i]) waterLevel[i] = 0; }

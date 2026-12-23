@@ -70,5 +70,5 @@ export const REQUIRED_SITES = {
 };
 // Region ids every layout has, with the site each one's climate is quoted at.
 export const REGION_MAIN_SITE = { valley: 'station', basin: 'refinery', coast: 'power', glacier: 'icehead', plateau: 'cleanroom', airfield: 'runway' };
-export const MAP_VERSION = '0.2.0';                             // goes with a working copy, so that one of an older map can be told apart
+export const MAP_VERSION = '0.3.0';                             // goes with a working copy, so that one of an older map can be told apart: raise it whenever a shipped layout changes
 export const ERA_NAMES = ['', 'Ignition', 'Mechanisation', 'Heavy industry', 'Chemical engineering', 'Electrification', 'Turbines and heat recovery', 'Precision industry', 'Aerospace'];

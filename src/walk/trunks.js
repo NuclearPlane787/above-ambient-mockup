@@ -12,7 +12,9 @@ export function clearSpot(x, y, room, from, ok = () => true, most = 24) {
 export function trunksNear(body, ...from) {
   const mine = [], own = from.filter((f) => f?.solids), lists = own.map(() => []); let x0 = NaN, y0 = NaN;
   const drop = () => { for (const b of mine) { const i = body.solids.lastIndexOf(b); if (i >= 0) { body.solids[i] = body.solids[body.solids.length - 1]; body.solids.pop(); } } mine.length = 0; };
-  return (x, y) => {
+  const look = (x, y) => {
     if ((x - x0) ** 2 + (y - y0) ** 2 < AGAIN_M * AGAIN_M) return; x0 = x; y0 = y; drop(); own.forEach((f, i) => { lists[i].length = 0; f.solids(x, y, REACH_M, lists[i]); for (const b of lists[i]) { mine.push(b); body.solids.push(b); } });
   };
+  look.again = () => { x0 = NaN; };                                   // something was built or taken away: look afresh at the next step
+  return look;
 }

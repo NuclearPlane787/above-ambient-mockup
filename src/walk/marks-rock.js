@@ -321,6 +321,7 @@ export function build(job, living = {}) {
   const boxes = job.near ? null : shape.boxes.map((b) => { const l = lie(b.x, b.y); return { x: job.x + b.x * c + b.y * s, y: job.y - b.x * s + b.y * c, hx: b.hx, hy: b.hy, heading: 90 + (b.yaw ?? 0) + job.yaw, z0: job.z + b.z0 + (own ? Math.min(0, l) : 0), z1: job.z + b.z1 + (own ? l * hold(b.z1) : 0) }; });
   return { mesh: { position, aN, aC, aU, index: m.index.slice() }, boxes, extra: !!shape.extra };
 }
+export { union, smin, smax, chunk, rough, turned, n3, finish, blunt };   // the formations are made with the same tools (src/formations/kit.js)
 // This file as a worker: marks.js starts it with the name "marks" and sends one job at a time
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope && globalThis.name === 'marks') {
   const living = import('./marks-living.js').then((m) => m.SHAPES, () => ({}));

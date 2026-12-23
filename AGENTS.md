@@ -10,6 +10,7 @@ Its first job is to **draw the real game's world map and test it**. The real gam
 |---|---|
 | `briefs/GAME-BRIEF.md` | The game itself: what is decided, the eras, resources, heat model and export format |
 | `briefs/V0-X-Y.md` | One brief per version. **Where a version's brief and `GAME-BRIEF.md` differ, the version's brief wins** |
+| `briefs/formations-draft.json` | The first draft of v0.3.0's formations: names, places, sizes |
 | `STATUS.md` | The log, newest first: checkpoints, evidence, decisions made in a run. Read it after any compaction |
 | `Updates.md` | What each version added, newest first: `## v0.1.0 · 2026-12-22 · What changed` |
 | `README.md` | How to run it, the controls, a code map |
@@ -22,7 +23,7 @@ Claude Code can't open the Games project's docs on claude.ai. A Cowork session c
 
 - **v0.1.0:** the planner (the map, its layers, the checks, the exports)
 - **v0.2.0:** walk it in first person
-- **v0.3.0:** Eras 1 to 3 on it, simplified
+- **v0.3.0:** one-of-a-kind formations to steer by, and the first evening of the game on it, simplified (Era 1; Eras 2 and 3 of the brief are still to come)
 
 ## Rules
 

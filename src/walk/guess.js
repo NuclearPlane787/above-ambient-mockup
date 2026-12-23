@@ -4,7 +4,7 @@ import { HALF_M } from '../constants.js';
 import { dist, inPolygon, nearestOnLine, siteDistance } from '../geometry.js';
 import { hash } from '../gen/noise.js';
 
-export const CLOSE_M = 1000, KEEP_GUESSES = 600;
+export const CLOSE_M = 1000, KEEP_GUESSES = 600, FORMATIONS = 'formations';   // FORMATIONS: the mark (`set`) on results from v0.3.0 on, when the world had formations to steer by; v0.2.0's have none
 const EDGE_M = 80, SITE_M = 30, ROOM_M = 10;                         // from the map's edge; from a site; ground to stand and turn on
 
 function area(poly) { let s = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) s += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return Math.abs(s) / 2; }
@@ -79,4 +79,9 @@ export function byRegion(results, L) {
     const top = [...wrong].sort((a, b) => b[1] - a[1])[0]; rows.push({ id: r.id, name: r.name ?? r.id, ...sums(mine), taken_for: top ? top[0].name ?? top[0].id : null });
   }
   return { all: sums(results), rows };
+}
+// v0.2.0's results beside those with the formations, so you see whether you got better: a row for each region with either, and one for all
+export function sideBySide(results, L) {
+  const [was, now] = [results.filter((g) => g.set !== FORMATIONS), results.filter((g) => g.set === FORMATIONS)].map((l) => byRegion(l, L)), of = (t, id) => t.rows.find((r) => r.id === id) ?? null;
+  return { was: was.all, now: now.all, rows: (L.regions ?? []).map((r) => ({ id: r.id, name: r.name ?? r.id, was: of(was, r.id), now: of(now, r.id) })).filter((r) => r.was || r.now) };
 }

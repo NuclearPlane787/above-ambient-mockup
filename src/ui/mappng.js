@@ -1,6 +1,6 @@
 // map.png: the whole world at 2,640 px square with a title and a legend, drawn by the same code as the screen, in 256 colours.
 import { HALF_M, RESOURCES, ERA_NAMES } from '../constants.js';
-import { drawMap, furniture, depositDot, eras, GEOLOGY, words, KINDS, markSign } from './draw.js';
+import { drawMap, furniture, depositDot, eras, GEOLOGY, words, KINDS, markSign, formationSign } from './draw.js';
 import { MARKS } from '../marks.js';
 import { BIOMES } from '../colour.js';
 import { smallPng } from './palette.js';
@@ -9,7 +9,7 @@ import { clock } from './dom.js';
 
 const SIDE = 2640, HEAD = 150, KEY = 640, EDGE = 50, K = 2;
 const FONT = 'system-ui, sans-serif', INK = '#161c20', DIM = '#55626a';
-export const PNG_LAYERS = { regions: true, deposits: true, water: true, routes: true, sites: true, landmarks: true, marks: true, trails: true, labels: true, contours: true, grid: true, early: true };
+export const PNG_LAYERS = { regions: true, deposits: true, water: true, routes: true, sites: true, landmarks: true, formations: true, marks: true, trails: true, labels: true, contours: true, grid: true, early: true };
 
 // The mean colour of each region's ground as painted
 function regionColours(D) {
@@ -56,6 +56,7 @@ function mapCanvas(D, S, opts) {
   }
   head('Places and routes');
   row((px, py) => { g.fillStyle = '#c8641e'; g.beginPath(); g.moveTo(px, py - 14); g.lineTo(px + 14, py + 11); g.lineTo(px - 14, py + 11); g.closePath(); g.fill(); }, 'Landmark');
+  if (layers.formations && D.layout.formations?.length) row((px, py) => D.layout.formations.slice(0, 1).forEach((f) => formationSign(g, f.id, px, py, 1.9)), 'Formation: drawn as it looks', 'one of a kind');
   row((px, py) => { g.fillStyle = '#fff'; g.fillRect(px - 9, py - 9, 18, 18); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(px - 9, py - 9, 18, 18); }, 'Site, with its era');
   const kinds = new Set((D.layout.routes ?? []).map((r) => r.kind));
   if (kinds.has('rail')) row((px, py) => { stroke(INK, 8)(px, py); stroke('#fff', 4, [10, 10])(px, py); }, 'Railway');

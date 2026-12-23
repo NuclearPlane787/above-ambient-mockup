@@ -17,7 +17,7 @@ import * as saves from './ui/saves.js';
 
 const query = new URLSearchParams(location.search);
 const S = { layoutId: null, saveName: null, edited: false, tool: 'pan', era: 8, hour: 12, moving: false, now: 0, mark: null, spot: null, measure: null, checks: null, checksStep: 0, checksStale: false,
-  layers: { regions: true, biomes: false, geology: false, deposits: true, water: true, sites: true, routes: true, landmarks: true, marks: true, trails: true, labels: true, contours: true, grid: false, early: true, wind: false, temperature: false, slope: false, sight: false } };
+  layers: { regions: true, biomes: false, geology: false, deposits: true, water: true, sites: true, routes: true, landmarks: true, formations: true, marks: true, trails: true, labels: true, contours: true, grid: false, early: true, wind: false, temperature: false, slope: false, sight: false } };
 const TOOLS = ['pan', 'edit', 'brush', 'measure', 'section'];
 const D = { layout: null, world: null, img: null, kinds: null, contours: null, temp: null, reach: null, sight: null };
 const app = { S, index: [], get layout() { return D.layout; } };
@@ -31,13 +31,13 @@ waitAgain();
 
 const engine = createEngine({
   busy: (t) => status(t, true),
-  error: (t) => { status(`Something went wrong: ${t}`); if (walking.on && !isReady.done) { isReady.no(new Error(t)); ready = null; waitAgain(); } },   // the walk waits for the full map: it hears that none is coming
+  error: (t) => { status(`Something went wrong: ${t}`); if (inside() && !isReady.done) { isReady.no(new Error(t)); ready = null; waitAgain(); } },   // the walk waits for the full map: it hears that none is coming
   world(m, current) {
     D.world = m.world; D.img?.close?.(); D.img = m.img; D.kinds = m.kinds; D.temp = m.temp; three.stale = true;
     if (!S.layers.water) repaintBase();
     if (three.on) three.update();
     section.refresh(); askSight(); map.draw(); hover();
-    if (current && m.world.step === 4 && (!S.edited || walking.walk)) engine.lay(D.layout, D.world);
+    if (current && m.world.step === 4 && (!S.edited || walking.walk || playing.walk)) engine.lay(D.layout, D.world);
   },
   contours(c) { D.contours = c; map.draw(); },
   checks(m, current) {
@@ -55,9 +55,9 @@ const editor = createEditor({ layout: () => D.layout, snapshot: () => pack(), vi
 app.editor = editor;
 const brush = app.brush = createBrush({ D, view: () => map.view, begin: () => { editor.keep(); engine.hold(); waitAgain(); }, commit: () => changed(false, true) });
 const map = createMap($('map'), {
-  moving: () => (S.moving && S.layers.wind && !three.on && !walking.on) || brush.active,
+  moving: () => (S.moving && S.layers.wind && !three.on && !inside()) || brush.active,
   paint(g, v, now) {
-    S.now = now; if (three.on || walking.on) return; brush.tick(now); const { k, w } = v, h = v.h - section.height * k; S.reserved = [[0, h - (S.layers.temperature || S.layers.slope ? 100 : 50) * k, 235 * k, h], [w - 60 * k, h - 115 * k, w, h], [0, h, w, v.h]]; drawMap(g, v, D, S); if (!D.world) return;
+    S.now = now; if (three.on || inside()) return; brush.tick(now); const { k, w } = v, h = v.h - section.height * k; S.reserved = [[0, h - (S.layers.temperature || S.layers.slope ? 100 : 50) * k, 235 * k, h], [w - 60 * k, h - 115 * k, w, h], [0, h, w, v.h]]; drawMap(g, v, D, S); if (!D.world) return;
     if (S.tool === 'edit' || editor.sel) { if (S.tool === 'edit') editor.draw(g, v); else { const o = itemOf(D.layout, editor.sel); ring(g, v, editor.sel.part === 'landmark' ? o.landmark : o); } }
     drawMeasure(g, v); drawMark(g, v); if (S.tool === 'section') section.drawOn(g, v); if (S.tool === 'brush') brush.drawOn(g); furniture(g, v, S, 14 * k, h - 14 * k);
   },
@@ -69,7 +69,7 @@ const map = createMap($('map'), {
     if (S.tool === 'section') return section.click(sx, sy, x, y);
     if (S.tool !== 'pan' || !D.layout) return;
     let best = null, d = 12 * map.view.k;                 // Look: click a deposit or a site for its numbers
-    for (const kind of ['deposits', 'sites']) (S.layers[kind] ? D.layout[kind] ?? [] : []).forEach((o, i) => { const e = Math.hypot(X(map.view, o.x) - sx, Y(map.view, o.y) - sy); if (e < d) { d = e; best = { kind, i }; } });
+    for (const kind of ['deposits', 'sites', 'formations']) (S.layers[kind] ? D.layout[kind] ?? [] : []).forEach((o, i) => { const e = Math.hypot(X(map.view, o.x) - sx, Y(map.view, o.y) - sy); if (e < d) { d = e; best = { kind, i }; } });
     if (S.layers.landmarks) (D.layout.regions ?? []).forEach((o, i) => { const e = o.landmark ? Math.hypot(X(map.view, o.landmark.x) - sx, Y(map.view, o.landmark.y) - sy) : d; if (e < d) { d = e; best = { kind: 'regions', i, part: 'landmark' }; } });
     editor.select(best); const o = best && itemOf(D.layout, best); app.setSpot(o ? (best.part === 'landmark' ? o.landmark : o) : { x, y });
   },
@@ -184,8 +184,11 @@ async function measureClick(x, y) {
 }
 
 // ---- the walk, only loaded when asked for
-const walking = createWalking({ D, S, engine, full: async () => { if (!isReady.done) { engine.fullNow(D.layout); await ready; } }, left: (s) => { if (s) { S.mark = { x: s.x, y: s.y }; status('You were here. Walk goes on from this place.'); } map.draw(); } });
-app.walk = async (at, hour) => { if (!D.layout) return null; if (three.on) app.view3d(false); try { return await walking.open(at, hour); } catch (e) { status(`The walk could not start: ${e.message}`); return null; } };
+const full = async () => { if (!isReady.done) { engine.fullNow(D.layout); await ready; } };
+const playing = createWalking({ D, S, engine, full, play: true, left: () => { status('Your game is kept. Play goes on from there.'); map.draw(); } }), inside = () => walking.on || playing.on;
+app.play = async (game = null, at = null) => { if (!D.layout || walking.on) return null; if (three.on) app.view3d(false); walking.drop(); if (game) playing.drop(); try { return await playing.open(at, undefined, game); } catch (e) { status(`The game could not start: ${e.message}`); return null; } };   // game: { state: a save's text } or { fresh: true }
+const walking = createWalking({ D, S, engine, full, left: (s) => { if (s) { S.mark = { x: s.x, y: s.y }; status('You were here. Walk goes on from this place.'); } map.draw(); } });
+app.walk = async (at, hour) => { if (!D.layout || playing.on) return null; playing.drop(); if (three.on) app.view3d(false); try { return await walking.open(at, hour); } catch (e) { status(`The walk could not start: ${e.message}`); return null; } };
 // A clicked place: what it is like, and the way into it
 app.setSpot = (p) => { S.spot = p && Math.abs(p.x) <= 4032 && Math.abs(p.y) <= 4032 ? { x: Math.round(p.x), y: Math.round(p.y) } : null; right.spot(); map.draw(); };
 app.spotText = () => {
@@ -285,10 +288,10 @@ const left = leftPanel($('left'), app), right = rightPanel($('right'), app);
 left.controls(); left.files(); right.checks();
 $('undo').onclick = () => app.undo(); $('redo').onclick = () => app.undo(true);
 for (const t of TOOLS) $(`tool-${t}`).onclick = () => { if (three.on) app.view3d(false); app.setTool(t); };
-$('tool-3d').onclick = () => app.view3d(three.on ? false : 'overview'); $('walk-open').onclick = () => app.walk();
+$('tool-3d').onclick = () => app.view3d(three.on ? false : 'overview'); $('walk-open').onclick = () => app.walk(); $('play-open').onclick = () => app.play();
 $('zoom-in').onclick = () => map.zoom(1.5); $('zoom-out').onclick = () => map.zoom(1 / 1.5); $('zoom-fit').onclick = map.fit;
 addEventListener('keydown', (e) => {
-  if (walking.on) return;                             // the keys are the walk's
+  if (inside()) return;                               // the keys are the walk's, or the game's
   const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range]), select, textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { if (typing && e.target.type !== 'number') return; e.preventDefault(); if (typing) e.target.blur(); app.undo(e.shiftKey); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -297,12 +300,12 @@ addEventListener('keydown', (e) => {
   else if (S.tool === 'brush' && (e.key === '[' || e.key === ']')) { brush.radius = Math.max(60, Math.min(1000, Math.round(brush.radius * (e.key === ']' ? 1.2 : 1 / 1.2) / 10) * 10)); left.edit(); map.draw(); }
   else if (e.key === 'Enter' && editor.adding && e.target === $('map')) editor.finish();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.tool === 'edit' && editor.sel) { e.preventDefault(); editor.remove(); }
-  else if (e.key === 'v') $('tool-pan').click(); else if (e.key === 'e') $('tool-edit').click(); else if (e.key === 'm') $('tool-measure').click(); else if (e.key === 'b') $('tool-brush').click(); else if (e.key === 's') $('tool-section').click(); else if (e.key === '3') $('tool-3d').click(); else if (e.key === 'w') { e.preventDefault(); app.walk(); }
+  else if (e.key === 'v') $('tool-pan').click(); else if (e.key === 'e') $('tool-edit').click(); else if (e.key === 'm') $('tool-measure').click(); else if (e.key === 'b') $('tool-brush').click(); else if (e.key === 's') $('tool-section').click(); else if (e.key === '3') $('tool-3d').click(); else if (e.key === 'w') { e.preventDefault(); app.walk(); } else if (e.key === 'p') { e.preventDefault(); app.play(); }
 });
 
 const AA = window.AA = {
   get ready() { return ready; }, get checks() { return S.checks; }, state: S, app, map, D, section, get three() { return three; },
-  walking, walk: app.walk, setLayer: app.setLayer, setHour: app.setHour, setEra: app.setEra, loadLayout: app.loadLayout, view3d: app.view3d,
+  walking, playing, walk: app.walk, play: app.play, setLayer: app.setLayer, setHour: app.setHour, setEra: app.setEra, loadLayout: app.loadLayout, view3d: app.view3d,
   mapPng: async (opts) => { if (!isReady.done) { engine.fullNow(D.layout); await ready; } return mapPng(D, S, opts); },
 };
 
@@ -319,7 +322,8 @@ try {
     show(l, { id, notice: lost });
   }
   if (query.get('export') === 'map') app.exportFile('map.png');
-  if (query.get('walk')) {                             // ?walk=1, and for tests also x, y, yaw, pitch and hour
+  if (query.get('play')) app.play(query.get('play') === 'new' ? { fresh: true } : null);                 // ?play=1 goes on with your game, ?play=new begins one
+  else if (query.get('walk')) {                             // ?walk=1, and for tests also x, y, yaw, pitch and hour
     const q = (k) => query.has(k) ? Number(query.get(k)) : undefined; app.walk(Number.isFinite(q('x')) && Number.isFinite(q('y')) ? { x: q('x'), y: q('y'), yaw: q('yaw'), pitch: q('pitch') } : null, q('hour'));
   }
 } catch (e) { status(e.message); S.checksNote = 'No map is loaded.'; right.checks(); }
